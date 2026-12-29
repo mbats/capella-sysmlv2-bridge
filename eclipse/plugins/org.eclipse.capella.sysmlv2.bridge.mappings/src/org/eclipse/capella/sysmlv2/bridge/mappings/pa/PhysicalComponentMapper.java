@@ -18,19 +18,23 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.eclipse.capella.model.transverse.services.ArcadiaLibraryServices;
 import org.eclipse.capella.model.transverse.services.CommonCreationService;
 import org.eclipse.capella.sysmlv2.bridge.mappings.ArcadiaNames;
 import org.eclipse.capella.sysmlv2.bridge.mappings.FeatureMappingCatalog;
 import org.eclipse.capella.sysmlv2.bridge.mappings.MapperUtils;
 import org.eclipse.capella.sysmlv2.bridge.mappings.Rule;
+import org.eclipse.capella.sysmlv2.bridge.mappings.SysmlNames;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.syson.sysml.Element;
 import org.eclipse.syson.sysml.PartUsage;
+import org.eclipse.syson.sysml.SysmlPackage;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.ElementMapper;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.FeatureMapping;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.TransformationContext;
 import org.polarsys.capella.core.data.pa.PaPackage;
 import org.polarsys.capella.core.data.pa.PhysicalComponent;
+import org.polarsys.capella.core.data.pa.PhysicalComponentNature;
 
 /**
  * Maps {@link PhysicalComponent} to {@link PartUsage}.
@@ -41,6 +45,8 @@ public final class PhysicalComponentMapper extends ElementMapper<PhysicalCompone
 
     private static final CommonCreationService COMMON_CREATION_SERVICE = new CommonCreationService();
 
+    private static final ArcadiaLibraryServices ARCADIA_LIBRARY_SERVICES = new ArcadiaLibraryServices();
+
     public PhysicalComponentMapper() {
         super(PhysicalComponent.class, ArcadiaNames.COMPONENT);
     }
@@ -50,7 +56,11 @@ public final class PhysicalComponentMapper extends ElementMapper<PhysicalCompone
         List<FeatureMapping<PhysicalComponent>> arcadiaElementMappings = FeatureMappingCatalog.getArcadiaElementMappings();
         List<FeatureMapping<PhysicalComponent>> componentMappings = FeatureMappingCatalog.getComponentMappings();
 
-        return Stream.concat(arcadiaElementMappings.stream(), componentMappings.stream()).toList();
+        // Last on purpose: the services of Capella for SysON only accept the exact type Component as a parent or to set realizations.
+        var nature = new FeatureMapping<PhysicalComponent>(PaPackage.Literals.PHYSICAL_COMPONENT__NATURE, SysmlNames.FEATURE_TYPE,
+                Set.of(ArcadiaNames.NODE_COMPONENT, ArcadiaNames.BEHAVIOR_COMPONENT), PhysicalComponentMapper::mapNature);
+
+        return Stream.concat(Stream.concat(arcadiaElementMappings.stream(), componentMappings.stream()), Stream.of(nature)).toList();
     }
 
     @Override
@@ -82,6 +92,22 @@ public final class PhysicalComponentMapper extends ElementMapper<PhysicalCompone
             return COMMON_CREATION_SERVICE.createActor(parent);
         }
         return COMMON_CREATION_SERVICE.createComponent(parent);
+    }
+
+    /** Types the component by its nature. The root component has none and stays a plain component. */
+    @Rule({ "COMP-04", "NODE-01", "NODE-02", "MIG-7" })
+    private static void mapNature(PhysicalComponent source, TransformationContext context) {
+        if (MapperUtils.isArchitectureRootComponent(source)) {
+            return;
+        }
+        var node = switch (source.getNature()) {
+            case NODE -> true;
+            case BEHAVIOR -> false;
+            case UNSET -> source.isActor()
+                    || source.getOwnedPhysicalComponents().stream().anyMatch(child -> child.getNature() == PhysicalComponentNature.NODE);
+        };
+        ARCADIA_LIBRARY_SERVICES.typeWithLibrary(MapperUtils.require(context.traceability(), source, PartUsage.class),
+                node ? ArcadiaNames.NODE_COMPONENT : ArcadiaNames.BEHAVIOR_COMPONENT, SysmlPackage.eINSTANCE.getPartDefinition());
     }
 
     @Rule("COMP-05")

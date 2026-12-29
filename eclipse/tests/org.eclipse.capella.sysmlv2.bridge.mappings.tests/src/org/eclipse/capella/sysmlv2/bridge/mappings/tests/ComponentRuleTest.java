@@ -97,6 +97,20 @@ class ComponentRuleTest {
     private static final PhysicalComponent BEHAVIOR = physical("Firmware", PhysicalComponentNature.BEHAVIOR);
     private static final PhysicalComponent UNSET = physical("Unset", PhysicalComponentNature.UNSET);
 
+    private static final PhysicalComponent UNSET_HOST = physical("Unset Host", PhysicalComponentNature.UNSET);
+
+    private static final PhysicalComponent UNSET_ACTOR = physical("Unset Actor", PhysicalComponentNature.UNSET);
+
+    private static final PhysicalComponent NODE_ACTOR = physical("Computer Board", PhysicalComponentNature.NODE);
+
+    private static final PhysicalComponent BEHAVIOR_ACTOR = physical("Updater", PhysicalComponentNature.BEHAVIOR);
+
+    private static final PhysicalComponent NODE_IN_BEHAVIOR = physical("Misplaced Board", PhysicalComponentNature.NODE);
+
+    private static final PhysicalComponent BEHAVIOR_IN_NODE = physical("Misplaced Firmware", PhysicalComponentNature.BEHAVIOR);
+
+    private static final PhysicalComponent HOSTED_NODE = physical("Hosted Board", PhysicalComponentNature.NODE);
+
     private static TransformationResult result;
 
     @BeforeAll
@@ -131,14 +145,36 @@ class ComponentRuleTest {
     @Test
     @Rule({ "COMP-04", "NODE-01" })
     void nodesAreNodeComponents() {
-        KnownGap.of("COMP-04", () -> assertEquals("Arcadia::NodeComponent", type(part(NODE))));
-        KnownGap.of("NODE-01", () -> assertEquals("Arcadia::NodeComponent", type(part(NODE))));
+        assertEquals("Arcadia::NodeComponent", type(part(NODE)));
+        assertEquals("Arcadia::NodeComponent", type(part(NODE_ACTOR)));
+        assertTrue(QUERY.isComponentActor(part(NODE_ACTOR)));
+        assertEquals("Structure", part(NODE_ACTOR).getOwner().getDeclaredName());
     }
 
     @Test
-    @Rule("NODE-02")
+    @Rule({ "COMP-04", "NODE-02" })
     void behaviorsAreBehaviorComponents() {
-        KnownGap.of("NODE-02", () -> assertEquals("Arcadia::BehaviorComponent", type(part(BEHAVIOR))));
+        assertEquals("Arcadia::BehaviorComponent", type(part(BEHAVIOR)));
+        assertEquals("Arcadia::BehaviorComponent", type(part(BEHAVIOR_ACTOR)));
+        assertTrue(QUERY.isComponentActor(part(BEHAVIOR_ACTOR)));
+        assertSame(part(BEHAVIOR), part(BEHAVIOR_ACTOR).getOwner());
+    }
+
+    @Test
+    @Rule({ "NODE-01", "NODE-02" })
+    void misplacedComponentsKeepTheirContainerAndNature() {
+        assertSame(part(BEHAVIOR), part(NODE_IN_BEHAVIOR).getOwner());
+        assertEquals("Arcadia::NodeComponent", type(part(NODE_IN_BEHAVIOR)));
+        assertSame(part(NODE), part(BEHAVIOR_IN_NODE).getOwner());
+        assertEquals("Arcadia::BehaviorComponent", type(part(BEHAVIOR_IN_NODE)));
+    }
+
+    @Test
+    @Rule({ "NODE-01", "NODE-02" })
+    void componentsHaveOneType() {
+        for (var source : List.of(NODE, BEHAVIOR, UNSET, NODE_ACTOR, BEHAVIOR_ACTOR)) {
+            assertEquals(1, part(source).getOwnedRelationship().stream().filter(FeatureTyping.class::isInstance).count(), source.getName());
+        }
     }
 
     @Test
@@ -149,8 +185,10 @@ class ComponentRuleTest {
 
     @Test
     @Rule("MIG-7")
-    void unsetNatureIsBehaviorByDefault() {
-        KnownGap.of("MIG-7", () -> assertEquals("Arcadia::BehaviorComponent", type(part(UNSET))));
+    void unsetNatureIsBehaviorUnlessActorOrHostOfNodes() {
+        assertEquals("Arcadia::BehaviorComponent", type(part(UNSET)));
+        assertEquals("Arcadia::NodeComponent", type(part(UNSET_HOST)));
+        assertEquals("Arcadia::NodeComponent", type(part(UNSET_ACTOR)));
     }
 
     @Test
@@ -349,8 +387,12 @@ class ComponentRuleTest {
         var architecture = PaFactory.eINSTANCE.createPhysicalArchitecture();
         var components = PaFactory.eINSTANCE.createPhysicalComponentPkg();
         architecture.setOwnedPhysicalComponentPkg(components);
-        components.getOwnedPhysicalComponents().add(PHYSICAL_SYSTEM);
-        PHYSICAL_SYSTEM.getOwnedPhysicalComponents().addAll(List.of(NODE, BEHAVIOR, UNSET));
+        List.of(UNSET_ACTOR, NODE_ACTOR, BEHAVIOR_ACTOR).forEach(actor -> actor.setActor(true));
+        components.getOwnedPhysicalComponents().addAll(List.of(PHYSICAL_SYSTEM, NODE_ACTOR, UNSET_ACTOR));
+        PHYSICAL_SYSTEM.getOwnedPhysicalComponents().addAll(List.of(NODE, BEHAVIOR, UNSET, UNSET_HOST));
+        NODE.getOwnedPhysicalComponents().add(BEHAVIOR_IN_NODE);
+        BEHAVIOR.getOwnedPhysicalComponents().addAll(List.of(BEHAVIOR_ACTOR, NODE_IN_BEHAVIOR));
+        UNSET_HOST.getOwnedPhysicalComponents().add(HOSTED_NODE);
         NODE.setKind(PhysicalComponentKind.HARDWARE);
         realize(PHYSICAL_SYSTEM, LOGICAL_SYSTEM);
         realize(BEHAVIOR, SENSOR);
