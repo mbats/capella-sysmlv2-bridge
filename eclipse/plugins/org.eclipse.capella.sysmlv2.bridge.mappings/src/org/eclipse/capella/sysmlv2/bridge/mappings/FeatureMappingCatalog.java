@@ -27,7 +27,6 @@ import java.util.stream.Stream;
 import org.eclipse.capella.model.transverse.services.CommonQueryService;
 import org.eclipse.capella.model.transverse.services.CommonUpdateService;
 import org.eclipse.syson.sysml.Element;
-import org.eclipse.syson.sysml.Feature;
 import org.eclipse.syson.sysml.Usage;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.DocumentingMapping;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.FeatureMapping;
@@ -100,7 +99,7 @@ public final class FeatureMappingCatalog {
         return List.of(
                 new FeatureMapping<>(CapellacorePackage.Literals.CAPELLA_ELEMENT__DESCRIPTION, SysmlNames.DESCRIPTION,
                         FeatureMappingCatalog::mapDescription),
-                new FeatureMapping<>(CapellacorePackage.Literals.CAPELLA_ELEMENT__STATUS, ArcadiaNames.STATUS, FeatureMappingCatalog::mapStatus),
+                new FeatureMapping<>(CapellacorePackage.Literals.CAPELLA_ELEMENT__STATUS, ArcadiaNames.STATUS, ProgressStatuses::map),
                 new FeatureMapping<>(ModellingcorePackage.Literals.MODEL_ELEMENT__ID, SysmlNames.ALIAS_ID,
                         (source, context) -> MapperUtils.require(context.traceability(), source, Element.class).getAliasIds().add(source.getId())));
     }
@@ -119,25 +118,6 @@ public final class FeatureMappingCatalog {
         var description = source.getDescription();
         if (description != null && !description.isBlank()) {
             COMMON_UPDATE_SERVICE.setElementDescription(MapperUtils.require(context.traceability(), source, Element.class), description);
-        }
-    }
-
-    private static void mapStatus(CapellaElement source, TransformationContext context) {
-        if (source.getStatus() == null) {
-            return;
-        }
-        var status = switch (source.getStatus().getName()) {
-            case "DRAFT" -> "tbd";
-            case "TO BE REVIEWED" -> "tbr";
-            case "TO BE DISCUSSED" -> "tbc";
-            case "REWORK NECESSARY", "UNDER REWORK" -> "open";
-            case "REVIEWED" -> "done";
-            case null, default -> null;
-        };
-        if (status == null) {
-            context.diagnostics().addWarning(source, "Unable to map custom progress status: " + EObjectUtils.describe(source.getStatus()));
-        } else {
-            COMMON_UPDATE_SERVICE.setStatusKind(MapperUtils.require(context.traceability(), source, Feature.class), status);
         }
     }
 
