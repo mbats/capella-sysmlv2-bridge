@@ -40,7 +40,6 @@ import org.eclipse.capella.sysmlv2.bridge.mappings.pa.PhysicalComponentMapper;
 import org.eclipse.capella.sysmlv2.bridge.mappings.pa.PhysicalFunctionMapper;
 import org.eclipse.emf.ecore.EClass;
 import org.eclipse.emf.ecore.EPackage;
-import org.obeonetwork.capella.sysmlv2.transformer.arcadia.ArcadiaModelStructure;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.ElementMapper;
 import org.obeonetwork.capella.sysmlv2.transformer.reporting.AlignmentStatus;
 import org.obeonetwork.capella.sysmlv2.transformer.reporting.FeatureAlignment;
@@ -52,16 +51,20 @@ import org.polarsys.capella.core.data.capellamodeller.CapellamodellerPackage;
 import org.polarsys.capella.core.data.cs.CsPackage;
 import org.polarsys.capella.core.data.ctx.CtxPackage;
 import org.polarsys.capella.core.data.ctx.SystemComponentPkg;
+import org.polarsys.capella.core.data.ctx.SystemFunctionPkg;
 import org.polarsys.capella.core.data.epbs.EpbsPackage;
 import org.polarsys.capella.core.data.fa.FaPackage;
 import org.polarsys.capella.core.data.information.InformationPackage;
 import org.polarsys.capella.core.data.interaction.InteractionPackage;
 import org.polarsys.capella.core.data.la.LaPackage;
 import org.polarsys.capella.core.data.la.LogicalComponentPkg;
+import org.polarsys.capella.core.data.la.LogicalFunctionPkg;
 import org.polarsys.capella.core.data.oa.EntityPkg;
 import org.polarsys.capella.core.data.oa.OaPackage;
+import org.polarsys.capella.core.data.oa.OperationalActivityPkg;
 import org.polarsys.capella.core.data.pa.PaPackage;
 import org.polarsys.capella.core.data.pa.PhysicalComponentPkg;
+import org.polarsys.capella.core.data.pa.PhysicalFunctionPkg;
 import org.polarsys.capella.core.data.pa.deployment.DeploymentPackage;
 import org.polarsys.capella.core.data.sharedmodel.SharedmodelPackage;
 
@@ -132,10 +135,14 @@ public final class CapellaMapperCatalog {
                 new FunctionOutputPortMapper(), new ComponentPortMapper(), new FunctionalExchangeMapper(),
                 new ExchangeItemMapper(), new ComponentExchangeMapper(), new ComponentExchangeFunctionalExchangeAllocationMapper(), new CapabilityMapper(), new OperationalCapabilityMapper(),
                 new CapabilityRealizationMapper(), new FunctionalChainMapper(), new MissionMapper(),
-                new ComponentPkgMapper<>(EntityPkg.class, ArcadiaModelStructure::operationalAnalysis),
-                new ComponentPkgMapper<>(SystemComponentPkg.class, ArcadiaModelStructure::systemAnalysis),
-                new ComponentPkgMapper<>(LogicalComponentPkg.class, ArcadiaModelStructure::logicalArchitecture),
-                new ComponentPkgMapper<>(PhysicalComponentPkg.class, ArcadiaModelStructure::physicalArchitecture));
+                new PackageMapper<>(OperationalActivityPkg.class, structure -> structure.operationalAnalysis().functionsPackage()),
+                new PackageMapper<>(SystemFunctionPkg.class, structure -> structure.systemAnalysis().functionsPackage()),
+                new PackageMapper<>(LogicalFunctionPkg.class, structure -> structure.logicalArchitecture().functionsPackage()),
+                new PackageMapper<>(PhysicalFunctionPkg.class, structure -> structure.physicalArchitecture().functionsPackage()),
+                new PackageMapper<>(EntityPkg.class, structure -> structure.operationalAnalysis().structurePackage()),
+                new PackageMapper<>(SystemComponentPkg.class, structure -> structure.systemAnalysis().structurePackage()),
+                new PackageMapper<>(LogicalComponentPkg.class, structure -> structure.logicalArchitecture().structurePackage()),
+                new PackageMapper<>(PhysicalComponentPkg.class, structure -> structure.physicalArchitecture().structurePackage()));
     }
 
     /**

@@ -70,6 +70,7 @@ class PhysicalFunctionMapperTest {
         var source = PaFactory.eINSTANCE.createPhysicalFunction();
         source.setName("Drive actuator");
         var packageSource = PaFactory.eINSTANCE.createPhysicalFunctionPkg();
+        packageSource.setName("Actuators");
         var child = PaFactory.eINSTANCE.createPhysicalFunction();
         child.setName("Set torque");
         source.getOwnedPhysicalFunctionPkgs().add(packageSource);
@@ -84,12 +85,14 @@ class PhysicalFunctionMapperTest {
         root.getOwnedFunctions().add(source);
         var model = new CapellaForSysonResourceSet("IFE");
         var result = new TransformationEngine(new MapperRegistry(CapellaMapperCatalog.createMappers()),
-                model.getResourceSet()).transformAll(List.of(child, source, root), model.getDefaultStructure());
+                model.getResourceSet()).transformAll(List.of(child, packageSource, source, root), model.getDefaultStructure());
 
         var target = assertInstanceOf(ActionUsage.class, result.traceability().lookupTarget(source).orElseThrow());
         var childTarget = assertInstanceOf(ActionUsage.class, result.traceability().lookupTarget(child).orElseThrow());
-        assertTrue(result.traceability().lookupTarget(packageSource).isEmpty());
-        assertSame(target, COMMON_QUERY_SERVICE.getParentFunction(childTarget).orElseThrow());
+        var packageTarget = assertInstanceOf(Package.class, result.traceability().lookupTarget(packageSource).orElseThrow());
+        assertEquals("Actuators", packageTarget.getDeclaredName());
+        assertSame(target, packageTarget.getOwner());
+        assertSame(packageTarget, childTarget.getOwner());
         assertTrue(result.diagnostics().isEmpty());
     }
 }

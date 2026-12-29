@@ -75,8 +75,6 @@ class RuleRegistryIT {
     @Test
     void knownDeviationsOnlyConcernGaps() throws IOException {
         var allowed = withStatus("gap");
-        // The rules on function packages are not registered yet.
-        allowed.add("PKG-01");
         try (var files = Files.list(DEVIATIONS)) {
             for (var file : files.toList()) {
                 assertThat(allowed).as(file.toString()).containsAll(find(file, "(?m)^(" + RULE + ") "));

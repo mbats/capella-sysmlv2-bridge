@@ -19,6 +19,7 @@ import org.eclipse.capella.sysmlv2.bridge.mappings.FeatureMappingCatalog;
 import org.eclipse.capella.sysmlv2.bridge.mappings.MapperUtils;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.syson.sysml.ActionUsage;
+import org.eclipse.syson.sysml.Element;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.ElementMapper;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.FeatureMapping;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.TransformationContext;
@@ -55,7 +56,7 @@ public final class PhysicalFunctionMapper extends ElementMapper<PhysicalFunction
         if (MapperUtils.isArchitectureRootFunction(source)) {
             return List.of();
         }
-        return MapperUtils.creationParent(source, PhysicalFunction.class).stream().toList();
+        return MapperUtils.functionParent(source).stream().toList();
     }
 
     @Override
@@ -64,8 +65,8 @@ public final class PhysicalFunctionMapper extends ElementMapper<PhysicalFunction
             return context.modelStructure().physicalArchitecture().rootFunction();
         }
 
-        var targetParent = MapperUtils.creationParent(source, PhysicalFunction.class)
-                .map(parent -> MapperUtils.require(context.traceability(), parent, ActionUsage.class))
+        var targetParent = MapperUtils.functionParent(source)
+                .map(parent -> MapperUtils.require(context.traceability(), parent, Element.class))
                 .orElseGet(() -> context.modelStructure().physicalArchitecture().rootFunction());
 
         return COMMON_CREATION_SERVICE.createFunction(targetParent);

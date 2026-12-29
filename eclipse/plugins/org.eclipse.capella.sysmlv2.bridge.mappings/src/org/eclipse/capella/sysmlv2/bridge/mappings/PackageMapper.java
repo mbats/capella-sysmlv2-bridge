@@ -22,34 +22,33 @@ import org.eclipse.emf.ecore.EObject;
 import org.eclipse.syson.sysml.Element;
 import org.eclipse.syson.sysml.Package;
 import org.obeonetwork.capella.sysmlv2.transformer.arcadia.ArcadiaModelStructure;
-import org.obeonetwork.capella.sysmlv2.transformer.arcadia.ArcadiaPerspectiveStructure;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.ElementMapper;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.FeatureMapping;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.TransformationContext;
 import org.polarsys.capella.common.data.modellingcore.ModellingcorePackage;
-import org.polarsys.capella.core.data.cs.ComponentPkg;
+import org.polarsys.capella.core.data.capellacore.Structure;
 
 /**
- * Maps the packages of components of one perspective to {@link Package}. The package owned by the architecture is the
- * Structure package of the default structure.
+ * Maps the packages of functions or of components of one perspective to {@link Package}. The package owned by the
+ * architecture is the Functions or Structure package of the default structure.
  *
  * @param <S>
- *            the type of the packages of components in the perspective
+ *            the type of the packages
  */
-public final class ComponentPkgMapper<S extends ComponentPkg> extends ElementMapper<S, Package> {
+public final class PackageMapper<S extends Structure> extends ElementMapper<S, Package> {
 
     private static final CommonCreationService COMMON_CREATION_SERVICE = new CommonCreationService();
 
-    private final Function<ArcadiaModelStructure, ArcadiaPerspectiveStructure> perspective;
+    private final Function<ArcadiaModelStructure, Package> defaultPackage;
 
-    public ComponentPkgMapper(Class<S> sourceClass, Function<ArcadiaModelStructure, ArcadiaPerspectiveStructure> perspective) {
+    public PackageMapper(Class<S> sourceClass, Function<ArcadiaModelStructure, Package> defaultPackage) {
         super(sourceClass, SysmlNames.PACKAGE);
-        this.perspective = perspective;
+        this.defaultPackage = defaultPackage;
     }
 
     @Override
     public List<FeatureMapping<S>> getFeatureMappings() {
-        var name = new FeatureMapping<S>(ModellingcorePackage.Literals.ABSTRACT_NAMED_ELEMENT__NAME, SysmlNames.DECLARED_NAME, ComponentPkgMapper::mapName);
+        var name = new FeatureMapping<S>(ModellingcorePackage.Literals.ABSTRACT_NAMED_ELEMENT__NAME, SysmlNames.DECLARED_NAME, PackageMapper::mapName);
         return Stream.concat(Stream.of(name), FeatureMappingCatalog.<S> getArcadiaElementMetadataMappings().stream()).toList();
     }
 
@@ -61,17 +60,17 @@ public final class ComponentPkgMapper<S extends ComponentPkg> extends ElementMap
         return List.of(source.eContainer());
     }
 
-    @Rule("PKG-05")
+    @Rule({ "PKG-01", "PKG-05" })
     @Override
     protected Package createTarget(S source, TransformationContext context) {
         if (MapperUtils.isArchitecturePackage(source)) {
-            return this.perspective.apply(context.modelStructure()).structurePackage();
+            return this.defaultPackage.apply(context.modelStructure());
         }
         return COMMON_CREATION_SERVICE.createPackage(MapperUtils.require(context.traceability(), source.eContainer(), Element.class));
     }
 
-    /** The Structure package keeps its name, which is the one of the default structure. */
-    private static void mapName(ComponentPkg source, TransformationContext context) {
+    /** The packages of the default structure keep their name. */
+    private static void mapName(Structure source, TransformationContext context) {
         if (!MapperUtils.isArchitecturePackage(source)) {
             MapperUtils.require(context.traceability(), source, Package.class).setDeclaredName(source.getName());
         }

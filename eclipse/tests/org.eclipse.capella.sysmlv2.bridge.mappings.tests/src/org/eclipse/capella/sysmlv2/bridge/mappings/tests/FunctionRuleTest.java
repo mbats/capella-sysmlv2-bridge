@@ -1,0 +1,211 @@
+/*******************************************************************************
+ * Copyright (c) 2026 Obeo.
+ * This program and the accompanying materials
+ * are made available under the terms of the Eclipse Public License v2.0
+ * which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-2.0/
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Contributors:
+ *     Obeo - initial API and implementation
+ *******************************************************************************/
+package org.eclipse.capella.sysmlv2.bridge.mappings.tests;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.stream.Stream;
+
+import org.eclipse.capella.model.transverse.services.CommonQueryService;
+import org.eclipse.capella.sysmlv2.bridge.application.CapellaForSysonResourceSet;
+import org.eclipse.capella.sysmlv2.bridge.mappings.CapellaMapperCatalog;
+import org.eclipse.capella.sysmlv2.bridge.mappings.Rule;
+import org.eclipse.emf.ecore.EObject;
+import org.eclipse.syson.sysml.ActionUsage;
+import org.eclipse.syson.sysml.Element;
+import org.eclipse.syson.sysml.FlowUsage;
+import org.eclipse.syson.sysml.Package;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.obeonetwork.capella.sysmlv2.transformer.TransformationEngine;
+import org.obeonetwork.capella.sysmlv2.transformer.mapping.MapperRegistry;
+import org.obeonetwork.capella.sysmlv2.transformer.transformation.EObjectUtils;
+import org.obeonetwork.capella.sysmlv2.transformer.transformation.TransformationResult;
+import org.polarsys.capella.core.data.ctx.CtxFactory;
+import org.polarsys.capella.core.data.ctx.SystemFunction;
+import org.polarsys.capella.core.data.fa.AbstractFunction;
+import org.polarsys.capella.core.data.fa.FaFactory;
+import org.polarsys.capella.core.data.fa.FunctionalExchange;
+import org.polarsys.capella.core.data.la.LaFactory;
+import org.polarsys.capella.core.data.la.LogicalFunction;
+import org.polarsys.capella.core.data.la.LogicalFunctionPkg;
+import org.polarsys.capella.core.data.oa.OaFactory;
+import org.polarsys.capella.core.data.oa.OperationalActivity;
+import org.polarsys.capella.core.data.pa.PaFactory;
+import org.polarsys.capella.core.data.pa.PhysicalFunction;
+
+/**
+ * Checks the rules that apply to functions. All the variants are in one source model, transformed once.
+ */
+class FunctionRuleTest {
+
+    private static final OperationalActivity ACTIVITY = named(OaFactory.eINSTANCE.createOperationalActivity(), "Packaged");
+    private static final SystemFunction SYSTEM_FUNCTION = named(CtxFactory.eINSTANCE.createSystemFunction(), "Packaged");
+    private static final PhysicalFunction PHYSICAL_FUNCTION = named(PaFactory.eINSTANCE.createPhysicalFunction(), "Packaged");
+
+    private static final LogicalFunction ROOT = logical("Root Logical Function");
+    private static final LogicalFunction LOG = logical("Log Data");
+    private static final LogicalFunction FORMAT = logical("Format Data");
+    private static final LogicalFunction STORE = logical("Store");
+    private static final LogicalFunction MANAGE = logical("Manage Power");
+    private static final LogicalFunctionPkg FUNCTIONS = logicalPackage("Logical Functions");
+    private static final LogicalFunctionPkg UTILITIES = logicalPackage("Utilities");
+    private static final LogicalFunctionPkg ARCHIVE = logicalPackage("Archive");
+    private static final LogicalFunctionPkg POWER = logicalPackage("Power Management");
+    private static final FunctionalExchange EXCHANGE = FaFactory.eINSTANCE.createFunctionalExchange();
+
+    private static TransformationResult result;
+
+    @BeforeAll
+    static void transformAllVariants() {
+        var model = new CapellaForSysonResourceSet("Functions");
+        var engine = new TransformationEngine(new MapperRegistry(CapellaMapperCatalog.createMappers()), model.getResourceSet());
+        var sources = Stream.of(operationalAnalysis(), systemAnalysis(), logicalArchitecture(), physicalArchitecture())
+                .flatMap(architecture -> EObjectUtils.allContents(architecture).stream())
+                .toList();
+        result = engine.transformAll(sources, model.getDefaultStructure());
+        assertEquals(List.of(), result.diagnostics());
+    }
+
+    @Test
+    @Rule("PKG-01")
+    void functionPackagesOwnedByAFunctionAreKept() {
+        assertPackage("Utilities", target(ROOT), UTILITIES);
+        assertPackage("Archive", target(UTILITIES), ARCHIVE);
+        assertSame(target(UTILITIES), target(LOG).getOwner());
+        assertSame(target(LOG), target(FORMAT).getOwner());
+        assertSame(target(ARCHIVE), target(STORE).getOwner());
+    }
+
+    @Test
+    @Rule("PKG-01")
+    void functionPackagesOwnedByAPackageAreKept() {
+        assertEquals("Functions", target(FUNCTIONS).getDeclaredName());
+        assertSame(target(FUNCTIONS), target(ROOT).getOwner());
+        assertPackage("Power Management", target(FUNCTIONS), POWER);
+        assertSame(target(POWER), target(MANAGE).getOwner());
+    }
+
+    @Test
+    @Rule("PKG-01")
+    void functionPackagesOfEveryPerspectiveAreKept() {
+        for (var source : List.of(ACTIVITY, SYSTEM_FUNCTION, PHYSICAL_FUNCTION)) {
+            assertTrue(target(source) instanceof ActionUsage);
+            assertPackage("Group", target(source.eContainer().eContainer()), source.eContainer());
+            assertSame(target(source.eContainer()), target(source).getOwner());
+        }
+    }
+
+    @Test
+    @Rule("PKG-01")
+    void functionsInPackagesKeepTheirExchangesAndRealizations() {
+        assertTrue(target(EXCHANGE) instanceof FlowUsage);
+        assertSame(target(ROOT), target(EXCHANGE).getOwner());
+        assertEquals(List.of(target(SYSTEM_FUNCTION)), new CommonQueryService().getRealized((ActionUsage) target(LOG)));
+    }
+
+    private static void assertPackage(String name, Element owner, EObject source) {
+        assertTrue(target(source) instanceof Package, name);
+        assertEquals(name, target(source).getDeclaredName());
+        assertSame(owner, target(source).getOwner(), name);
+    }
+
+    private static EObject operationalAnalysis() {
+        var analysis = OaFactory.eINSTANCE.createOperationalAnalysis();
+        var functions = OaFactory.eINSTANCE.createOperationalActivityPkg();
+        var root = named(OaFactory.eINSTANCE.createOperationalActivity(), "Root");
+        var group = OaFactory.eINSTANCE.createOperationalActivityPkg();
+        group.setName("Group");
+        analysis.setOwnedFunctionPkg(functions);
+        functions.getOwnedOperationalActivities().add(root);
+        root.getOwnedOperationalActivityPkgs().add(group);
+        group.getOwnedOperationalActivities().add(ACTIVITY);
+        return analysis;
+    }
+
+    private static EObject systemAnalysis() {
+        var analysis = CtxFactory.eINSTANCE.createSystemAnalysis();
+        var functions = CtxFactory.eINSTANCE.createSystemFunctionPkg();
+        var root = named(CtxFactory.eINSTANCE.createSystemFunction(), "Root");
+        var group = CtxFactory.eINSTANCE.createSystemFunctionPkg();
+        group.setName("Group");
+        analysis.setOwnedFunctionPkg(functions);
+        functions.getOwnedSystemFunctions().add(root);
+        root.getOwnedSystemFunctionPkgs().add(group);
+        group.getOwnedSystemFunctions().add(SYSTEM_FUNCTION);
+        return analysis;
+    }
+
+    private static EObject logicalArchitecture() {
+        var architecture = LaFactory.eINSTANCE.createLogicalArchitecture();
+        architecture.setOwnedFunctionPkg(FUNCTIONS);
+        FUNCTIONS.getOwnedLogicalFunctions().add(ROOT);
+        FUNCTIONS.getOwnedLogicalFunctionPkgs().add(POWER);
+        POWER.getOwnedLogicalFunctions().add(MANAGE);
+        ROOT.getOwnedLogicalFunctionPkgs().add(UTILITIES);
+        UTILITIES.getOwnedLogicalFunctions().add(LOG);
+        LOG.getOwnedFunctions().add(FORMAT);
+        UTILITIES.getOwnedLogicalFunctionPkgs().add(ARCHIVE);
+        ARCHIVE.getOwnedLogicalFunctions().add(STORE);
+
+        var output = FaFactory.eINSTANCE.createFunctionOutputPort("Out");
+        var input = FaFactory.eINSTANCE.createFunctionInputPort("In");
+        LOG.getOutputs().add(output);
+        STORE.getInputs().add(input);
+        EXCHANGE.setName("Data");
+        EXCHANGE.setSource(output);
+        EXCHANGE.setTarget(input);
+        ROOT.getOwnedFunctionalExchanges().add(EXCHANGE);
+
+        var realization = FaFactory.eINSTANCE.createFunctionRealization();
+        realization.setSourceElement(LOG);
+        realization.setTargetElement(SYSTEM_FUNCTION);
+        LOG.getOwnedFunctionRealizations().add(realization);
+        return architecture;
+    }
+
+    private static EObject physicalArchitecture() {
+        var architecture = PaFactory.eINSTANCE.createPhysicalArchitecture();
+        var functions = PaFactory.eINSTANCE.createPhysicalFunctionPkg();
+        var root = named(PaFactory.eINSTANCE.createPhysicalFunction(), "Root");
+        var group = PaFactory.eINSTANCE.createPhysicalFunctionPkg();
+        group.setName("Group");
+        architecture.setOwnedFunctionPkg(functions);
+        functions.getOwnedPhysicalFunctions().add(root);
+        root.getOwnedPhysicalFunctionPkgs().add(group);
+        group.getOwnedPhysicalFunctions().add(PHYSICAL_FUNCTION);
+        return architecture;
+    }
+
+    private static LogicalFunction logical(String name) {
+        return named(LaFactory.eINSTANCE.createLogicalFunction(), name);
+    }
+
+    private static LogicalFunctionPkg logicalPackage(String name) {
+        var pkg = LaFactory.eINSTANCE.createLogicalFunctionPkg();
+        pkg.setName(name);
+        return pkg;
+    }
+
+    private static <T extends AbstractFunction> T named(T function, String name) {
+        function.setName(name);
+        return function;
+    }
+
+    private static Element target(EObject source) {
+        return (Element) result.traceability().lookupTarget(source).orElseThrow();
+    }
+}

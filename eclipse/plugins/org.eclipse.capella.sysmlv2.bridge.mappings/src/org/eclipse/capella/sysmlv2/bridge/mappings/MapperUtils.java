@@ -28,6 +28,7 @@ import org.eclipse.syson.sysml.Usage;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.EObjectUtils;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.Traceability;
 import org.polarsys.capella.common.data.modellingcore.AbstractTrace;
+import org.polarsys.capella.core.data.capellacore.Structure;
 import org.polarsys.capella.core.data.cs.BlockArchitecture;
 import org.polarsys.capella.core.data.cs.Component;
 import org.polarsys.capella.core.data.cs.ComponentArchitecture;
@@ -179,8 +180,15 @@ public class MapperUtils {
                 .filter(pkg -> pkg.eContainer() != null && !isArchitecturePackage(pkg));
     }
 
+    /** Returns the function or the package that contains the function, empty when it is directly in the package of the architecture. */
+    public static Optional<EObject> functionParent(AbstractFunction source) {
+        return Optional.ofNullable(source.eContainer())
+                .filter(parent -> parent instanceof AbstractFunction
+                        || parent instanceof FunctionPkg pkg && pkg.eContainer() != null && !isArchitecturePackage(pkg));
+    }
+
     /** Returns whether the package is the one owned by an architecture. */
-    public static boolean isArchitecturePackage(ComponentPkg source) {
+    public static boolean isArchitecturePackage(Structure source) {
         return source.eContainer() instanceof BlockArchitecture;
     }
 

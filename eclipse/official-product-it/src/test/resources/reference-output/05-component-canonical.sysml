@@ -95,7 +95,9 @@ occurrence def 'MappingTest-05-Component' {
 				action 'Capture Movement' : Function;
 				action 'Use Mouse' : Function;
 				action 'Process Movement' : Function;
-				action 'Filter Noise' : Function;
+				package Processing {
+					action 'Filter Noise' : Function;
+				}
 				connection allocation2 : Realization connect SA::Functions::'Root System Function' to 'Root Logical Function';
 			}
 		}
@@ -128,7 +130,7 @@ occurrence def 'MappingTest-05-Component' {
 					part Controller : Component {
 						part Watchdog : Component;
 						perform 'Root Logical Function'::'Process Movement';
-						perform 'Root Logical Function'::'Filter Noise';
+						perform 'Root Logical Function'::Processing::'Filter Noise';
 					}
 				}
 				connection allocation2 : Realization connect SA::Structure::System to 'Logical System';

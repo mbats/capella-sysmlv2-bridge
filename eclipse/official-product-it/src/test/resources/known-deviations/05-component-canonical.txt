@@ -1,7 +1,4 @@
 # Known differences between the components generated for 05-component-canonical and the expected ones: <rule> <difference>
 
-PKG-01 missing perform Logical Architecture / Structure / Logical System / Electronics / Controller -> Logical Architecture / Functions / Root Logical Function / Processing / Filter Noise
-PKG-01 unexpected perform Logical Architecture / Structure / Logical System / Electronics / Controller -> Logical Architecture / Functions / Root Logical Function / Filter Noise
-
 STRUCT-13 unexpected realization Logical Architecture / Structure / Logical System -> System Analysis / Structure / System
 STRUCT-13 unexpected realization Physical Architecture / Structure / Physical System -> Logical Architecture / Structure / Logical System

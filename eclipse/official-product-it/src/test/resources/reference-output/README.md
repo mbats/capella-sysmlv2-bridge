@@ -6,7 +6,6 @@ The text that the bridge generates today. It is compared with each new output, s
 
 | Difference | Reason |
 |---|---|
-| The packages of functions are missing | `PKG-01`, not implemented yet |
 | The realizations between roots are written twice | `STRUCT-13`, waiting for [syson#2722](https://github.com/eclipse-syson/syson/issues/2722) |
 | Some realizations are written `connection` instead of `allocation` | [syson#2890](https://github.com/eclipse-syson/syson/issues/2890) |
 | Performed functions are written `a::b` instead of `a.b` | [syson#2541](https://github.com/eclipse-syson/syson/issues/2541) |

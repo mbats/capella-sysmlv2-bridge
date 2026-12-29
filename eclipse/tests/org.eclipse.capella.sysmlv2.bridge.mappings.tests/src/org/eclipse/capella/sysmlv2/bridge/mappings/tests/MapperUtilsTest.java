@@ -71,7 +71,7 @@ class MapperUtilsTest {
     }
 
     @Test
-    void selectsNearestCompatibleAncestorThroughUnmappedPackages() {
+    void createsFunctionsAfterThePackageThatContainsThem() {
         var outer = LaFactory.eINSTANCE.createLogicalFunction();
         var parent = LaFactory.eINSTANCE.createLogicalFunction();
         outer.getOwnedFunctions().add(parent);
@@ -81,13 +81,13 @@ class MapperUtilsTest {
         pkg.getOwnedLogicalFunctions().add(child);
 
         assertSame(parent, MapperUtils.creationParent(child, LogicalFunction.class).orElseThrow());
-        assertEquals(List.of(parent), new LogicalFunctionMapper().getCreationDependencies(child));
+        assertEquals(List.of(pkg), new LogicalFunctionMapper().getCreationDependencies(child));
         var model = new CapellaForSysonResourceSet("Parents");
         var result = new TransformationEngine(new MapperRegistry(CapellaMapperCatalog.createMappers()),
-                model.getResourceSet()).transformAll(List.of(child, parent, outer), model.getDefaultStructure());
+                model.getResourceSet()).transformAll(List.of(child, pkg, parent, outer), model.getDefaultStructure());
         var target = (ActionUsage) result.traceability().lookupTarget(child).orElseThrow();
-        assertSame(result.traceability().lookupTarget(parent).orElseThrow(), target.getOwner());
-        assertSame(pkg, child.eContainer());
+        assertSame(result.traceability().lookupTarget(pkg).orElseThrow(), target.getOwner());
+        assertSame(result.traceability().lookupTarget(parent).orElseThrow(), target.getOwner().getOwner());
         assertTrue(result.diagnostics().isEmpty());
     }
 
