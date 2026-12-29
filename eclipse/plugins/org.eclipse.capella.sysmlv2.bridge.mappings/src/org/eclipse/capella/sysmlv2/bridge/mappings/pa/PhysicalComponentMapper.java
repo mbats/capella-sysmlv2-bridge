@@ -68,7 +68,7 @@ public final class PhysicalComponentMapper extends ElementMapper<PhysicalCompone
         if (MapperUtils.isArchitectureRootComponent(source)) {
             return List.of();
         }
-        return MapperUtils.creationParent(source, PhysicalComponent.class).stream().toList();
+        return MapperUtils.componentDependencies(source, PhysicalComponent.class);
     }
 
     @Rule({ "COMP-01", "COMP-09", "STRUCT-12", "NODE-03" })
@@ -88,10 +88,8 @@ public final class PhysicalComponentMapper extends ElementMapper<PhysicalCompone
             parent = context.modelStructure().physicalArchitecture().systemPart().orElseThrow();
         }
 
-        if (source.isActor()) {
-            return COMMON_CREATION_SERVICE.createActor(parent);
-        }
-        return COMMON_CREATION_SERVICE.createComponent(parent);
+        var target = source.isActor() ? COMMON_CREATION_SERVICE.createActor(parent) : COMMON_CREATION_SERVICE.createComponent(parent);
+        return MapperUtils.moveToPackage(source, target, context.traceability());
     }
 
     /** Types the component by its nature. The root component has none and stays a plain component. */

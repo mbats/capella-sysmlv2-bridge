@@ -13,13 +13,17 @@
 package org.eclipse.capella.sysmlv2.bridge.mappings;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import org.eclipse.capella.model.transverse.services.CommonMoveService;
 import org.eclipse.capella.model.transverse.services.CommonUpdateService;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.syson.sysml.ActionUsage;
+import org.eclipse.syson.sysml.Package;
+import org.eclipse.syson.sysml.PartUsage;
 import org.eclipse.syson.sysml.Usage;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.EObjectUtils;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.Traceability;
@@ -38,6 +42,8 @@ import org.polarsys.capella.core.data.fa.FunctionPkg;
  */
 public class MapperUtils {
     private static final CommonUpdateService COMMON_UPDATE_SERVICE = new CommonUpdateService();
+
+    private static final CommonMoveService COMMON_MOVE_SERVICE = new CommonMoveService();
 
     private MapperUtils() {
         // utility class
@@ -137,6 +143,45 @@ public class MapperUtils {
                 .takeWhile(parent -> !(parent instanceof BlockArchitecture))
                 .filter(type::isInstance)
                 .findFirst();
+    }
+
+    /** Returns the elements to create before a component: the component and the package that contain it. */
+    public static List<EObject> componentDependencies(Component source, Class<? extends Component> type) {
+        return Stream.concat(creationParent(source, type).stream(), nestedPackage(source).stream()).toList();
+    }
+
+    /**
+     * Moves a component to its package. The creation services of Capella for SysON do not accept a package as a parent.
+     *
+     * @param source
+     *            Capella component
+     * @param target
+     *            created component
+     * @param traceability
+     *            source-to-target correspondences
+     * @return the created component
+     */
+    @Rule("PKG-05")
+    public static PartUsage moveToPackage(Component source, PartUsage target, Traceability traceability) {
+        nestedPackage(source).ifPresent(pkg -> {
+            var status = COMMON_MOVE_SERVICE.moveSemanticElement(target, require(traceability, pkg, Package.class));
+            if (!status.isSuccess()) {
+                throw new IllegalStateException("Unable to move the component to its package: " + status.message());
+            }
+        });
+        return target;
+    }
+
+    private static Optional<ComponentPkg> nestedPackage(Component source) {
+        return Optional.ofNullable(source.eContainer())
+                .filter(ComponentPkg.class::isInstance)
+                .map(ComponentPkg.class::cast)
+                .filter(pkg -> pkg.eContainer() != null && !isArchitecturePackage(pkg));
+    }
+
+    /** Returns whether the package is the one owned by an architecture. */
+    public static boolean isArchitecturePackage(ComponentPkg source) {
+        return source.eContainer() instanceof BlockArchitecture;
     }
 
     /**

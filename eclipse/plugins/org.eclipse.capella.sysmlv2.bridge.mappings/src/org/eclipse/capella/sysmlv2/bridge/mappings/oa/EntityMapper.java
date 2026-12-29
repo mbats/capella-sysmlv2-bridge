@@ -55,7 +55,7 @@ public final class EntityMapper extends ElementMapper<Entity, PartUsage> {
 
     @Override
     public List<EObject> getCreationDependencies(Entity source) {
-        return MapperUtils.creationParent(source, Entity.class).stream().toList();
+        return MapperUtils.componentDependencies(source, Entity.class);
     }
 
     @Rule({ "COMP-01", "COMP-09" })
@@ -69,10 +69,8 @@ public final class EntityMapper extends ElementMapper<Entity, PartUsage> {
             parent = context.modelStructure().operationalAnalysis().perspectivePackage();
         }
 
-        if (source.isActor()) {
-            return COMMON_CREATION_SERVICE.createActor(parent);
-        }
-        return COMMON_CREATION_SERVICE.createComponent(parent);
+        var target = source.isActor() ? COMMON_CREATION_SERVICE.createActor(parent) : COMMON_CREATION_SERVICE.createComponent(parent);
+        return MapperUtils.moveToPackage(source, target, context.traceability());
     }
 
     @Rule("COMP-10")

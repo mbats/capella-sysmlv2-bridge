@@ -124,10 +124,12 @@ occurrence def 'MappingTest-05-Component' {
 				part 'Sensor 2' : Component;
 				part 'Mouse "Pro" l\'édition ' : Component;
 				part 'Wheel Part' : Component;
-				part Controller : Component {
-					part Watchdog : Component;
-					perform 'Root Logical Function'::'Process Movement';
-					perform 'Root Logical Function'::'Filter Noise';
+				package Electronics {
+					part Controller : Component {
+						part Watchdog : Component;
+						perform 'Root Logical Function'::'Process Movement';
+						perform 'Root Logical Function'::'Filter Noise';
+					}
 				}
 				connection allocation2 : Realization connect SA::Structure::System to 'Logical System';
 			}
@@ -140,8 +142,12 @@ occurrence def 'MappingTest-05-Component' {
 				:>> isActor = true;
 				part 'Host Driver' : Component;
 			}
-			part 'Wireless Receiver' : Component {
-				:>> isActor = true;
+			package Peripherals {
+				package Wireless {
+					part 'Wireless Receiver' : Component {
+						:>> isActor = true;
+					}
+				}
 			}
 		}
 		package Requirements;

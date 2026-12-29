@@ -58,7 +58,7 @@ public final class LogicalComponentMapper extends ElementMapper<LogicalComponent
         if (MapperUtils.isArchitectureRootComponent(source)) {
             return List.of();
         }
-        return MapperUtils.creationParent(source, LogicalComponent.class).stream().toList();
+        return MapperUtils.componentDependencies(source, LogicalComponent.class);
     }
 
     @Rule({ "COMP-01", "COMP-09", "STRUCT-12" })
@@ -78,10 +78,8 @@ public final class LogicalComponentMapper extends ElementMapper<LogicalComponent
             parent = context.modelStructure().logicalArchitecture().systemPart().orElseThrow();
         }
 
-        if (source.isActor()) {
-            return COMMON_CREATION_SERVICE.createActor(parent);
-        }
-        return laMutationService.createComponentLA(parent);
+        var target = source.isActor() ? COMMON_CREATION_SERVICE.createActor(parent) : laMutationService.createComponentLA(parent);
+        return MapperUtils.moveToPackage(source, target, context.traceability());
     }
 
     @Override

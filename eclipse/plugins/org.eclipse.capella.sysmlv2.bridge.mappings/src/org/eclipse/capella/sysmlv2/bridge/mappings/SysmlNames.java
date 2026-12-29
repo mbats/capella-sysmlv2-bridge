@@ -36,6 +36,8 @@ public final class SysmlNames {
 
     public static final String FLOW_USAGE_PAYLOAD = "SysML::FlowUsage::payload";
 
+    public static final String PACKAGE = "SysML::Package";
+
     private SysmlNames() {
     }
 }

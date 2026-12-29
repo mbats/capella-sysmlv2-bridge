@@ -72,17 +72,20 @@ class ComponentRuleTest {
     // Operational Analysis
     private static final Entity OFFICE = entity("Office");
     private static final Entity HELP_DESK = entity("Help Desk");
+    private static final Entity PACKAGED_ENTITY = entity("Packaged Entity");
 
     // System Analysis
     private static final SystemComponent SYSTEM = CtxFactory.eINSTANCE.createSystemComponent();
     private static final SystemComponent HUMAN_ACTOR = CtxFactory.eINSTANCE.createSystemComponent();
     private static final SystemComponent ACTOR = CtxFactory.eINSTANCE.createSystemComponent();
+    private static final SystemComponent PACKAGED_ACTOR = CtxFactory.eINSTANCE.createSystemComponent();
 
     // Logical Architecture
     private static final LogicalComponent LOGICAL_SYSTEM = logical("Control \"system\" l'été ");
     private static final LogicalComponent CONTROLLER = logical("Controller");
     private static final LogicalComponent WATCHDOG = logical("Watchdog");
     private static final LogicalComponent PACKAGED = logical("Packaged");
+    private static final LogicalComponent IN_PACKAGED = logical("In Packaged");
     private static final LogicalComponent SENSOR = logical("Sensor");
     private static final LogicalComponent HOMONYM = logical("Sensor");
     private static final LogicalComponent WHEEL = logical("Wheel");
@@ -110,6 +113,8 @@ class ComponentRuleTest {
     private static final PhysicalComponent BEHAVIOR_IN_NODE = physical("Misplaced Firmware", PhysicalComponentNature.BEHAVIOR);
 
     private static final PhysicalComponent HOSTED_NODE = physical("Hosted Board", PhysicalComponentNature.NODE);
+
+    private static final PhysicalComponent PACKAGED_NODE = physical("Packaged Node", PhysicalComponentNature.NODE);
 
     private static TransformationResult result;
 
@@ -254,12 +259,32 @@ class ComponentRuleTest {
 
     @Test
     @Rule("PKG-05")
-    void componentPackagesAreKept() {
-        assertTrue(EObjectUtils.toStream(part(LOGICAL_SYSTEM).eAllContents()).anyMatch(part(PACKAGED)::equals));
-        KnownGap.of("PKG-05", () -> {
-            assertTrue(part(PACKAGED).getOwner() instanceof Package);
-            assertEquals("Electronics", part(PACKAGED).getOwner().getDeclaredName());
-        });
+    void componentPackagesOwnedByAComponentAreKept() {
+        assertTrue(part(PACKAGED).getOwner() instanceof Package);
+        assertEquals("Electronics", part(PACKAGED).getOwner().getDeclaredName());
+        assertSame(part(LOGICAL_SYSTEM), part(PACKAGED).getOwner().getOwner());
+        assertSame(part(PACKAGED), part(IN_PACKAGED).getOwner());
+        assertEquals(List.of(part(SYSTEM)), realized(part(PACKAGED)));
+    }
+
+    @Test
+    @Rule("PKG-05")
+    void componentPackagesOwnedByAPackageAreKept() {
+        for (var source : List.of(PACKAGED_ENTITY, PACKAGED_ACTOR, PACKAGED_NODE)) {
+            var inner = part(source).getOwner();
+            assertEquals("Inner", inner.getDeclaredName(), source.getName());
+            assertEquals("Outer", inner.getOwner().getDeclaredName(), source.getName());
+            assertEquals("Structure", inner.getOwner().getOwner().getDeclaredName(), source.getName());
+        }
+        assertTrue(QUERY.isComponentActor(part(PACKAGED_ACTOR)));
+        assertEquals("Arcadia::NodeComponent", type(part(PACKAGED_NODE)));
+    }
+
+    @Test
+    @Rule("PKG-05")
+    void componentPackageOfTheArchitectureIsTheStructurePackage() {
+        assertSame(part(SYSTEM).getOwner(), target(SYSTEM.eContainer()));
+        assertEquals("Structure", ((Element) target(SYSTEM.eContainer())).getDeclaredName());
     }
 
     @Test
@@ -332,6 +357,13 @@ class ComponentRuleTest {
         analysis.setOwnedEntityPkg(entities);
         entities.getOwnedEntities().add(OFFICE);
         OFFICE.getOwnedEntities().add(HELP_DESK);
+        var outer = OaFactory.eINSTANCE.createEntityPkg();
+        var inner = OaFactory.eINSTANCE.createEntityPkg();
+        outer.setName("Outer");
+        inner.setName("Inner");
+        entities.getOwnedEntityPkgs().add(outer);
+        outer.getOwnedEntityPkgs().add(inner);
+        inner.getOwnedEntities().add(PACKAGED_ENTITY);
         var roles = OaFactory.eINSTANCE.createRolePkg();
         var role = OaFactory.eINSTANCE.createRole();
         role.setName("Support Role");
@@ -343,7 +375,17 @@ class ComponentRuleTest {
     private static EObject systemAnalysis() {
         var analysis = CtxFactory.eINSTANCE.createSystemAnalysis();
         var components = CtxFactory.eINSTANCE.createSystemComponentPkg();
+        components.setName("System Components");
         analysis.setOwnedSystemComponentPkg(components);
+        var outer = CtxFactory.eINSTANCE.createSystemComponentPkg();
+        var inner = CtxFactory.eINSTANCE.createSystemComponentPkg();
+        outer.setName("Outer");
+        inner.setName("Inner");
+        components.getOwnedSystemComponentPkgs().add(outer);
+        outer.getOwnedSystemComponentPkgs().add(inner);
+        PACKAGED_ACTOR.setName("Packaged Actor");
+        PACKAGED_ACTOR.setActor(true);
+        inner.getOwnedSystemComponents().add(PACKAGED_ACTOR);
         SYSTEM.setName("System");
         ACTOR.setName("Computer");
         ACTOR.setActor(true);
@@ -382,6 +424,8 @@ class ComponentRuleTest {
         var electronics = LaFactory.eINSTANCE.createLogicalComponentPkg();
         electronics.setName("Electronics");
         electronics.getOwnedLogicalComponents().add(PACKAGED);
+        PACKAGED.getOwnedLogicalComponents().add(IN_PACKAGED);
+        realize(PACKAGED, SYSTEM);
         LOGICAL_SYSTEM.getOwnedLogicalComponentPkgs().add(electronics);
 
         var interfaces = CsFactory.eINSTANCE.createInterfacePkg();
@@ -406,6 +450,13 @@ class ComponentRuleTest {
         var architecture = PaFactory.eINSTANCE.createPhysicalArchitecture();
         var components = PaFactory.eINSTANCE.createPhysicalComponentPkg();
         architecture.setOwnedPhysicalComponentPkg(components);
+        var outer = PaFactory.eINSTANCE.createPhysicalComponentPkg();
+        var inner = PaFactory.eINSTANCE.createPhysicalComponentPkg();
+        outer.setName("Outer");
+        inner.setName("Inner");
+        components.getOwnedPhysicalComponentPkgs().add(outer);
+        outer.getOwnedPhysicalComponentPkgs().add(inner);
+        inner.getOwnedPhysicalComponents().add(PACKAGED_NODE);
         List.of(UNSET_ACTOR, NODE_ACTOR, BEHAVIOR_ACTOR).forEach(actor -> actor.setActor(true));
         components.getOwnedPhysicalComponents().addAll(List.of(PHYSICAL_SYSTEM, NODE_ACTOR, UNSET_ACTOR));
         PHYSICAL_SYSTEM.getOwnedPhysicalComponents().addAll(List.of(NODE, BEHAVIOR, UNSET, UNSET_HOST));
