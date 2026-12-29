@@ -49,6 +49,8 @@ import org.polarsys.capella.core.data.information.Port;
  */
 public final class FeatureMappingCatalog {
 
+    private static final CommonQueryService COMMON_QUERY_SERVICE = new CommonQueryService();
+
     private static final CommonUpdateService COMMON_UPDATE_SERVICE = new CommonUpdateService();
 
     /**
@@ -95,10 +97,18 @@ public final class FeatureMappingCatalog {
     public static <S extends CapellaElement> List<FeatureMapping<S>> getArcadiaElementMetadataMappings() {
         return List.of(
                 new FeatureMapping<>(CapellacorePackage.Literals.CAPELLA_ELEMENT__DESCRIPTION, SysmlNames.DESCRIPTION,
-                        (source, context) -> COMMON_UPDATE_SERVICE.setElementDescription(MapperUtils.require(context.traceability(), source, Element.class), source.getDescription())),
+                        FeatureMappingCatalog::mapDescription),
                 new FeatureMapping<>(CapellacorePackage.Literals.CAPELLA_ELEMENT__STATUS, ArcadiaNames.STATUS, FeatureMappingCatalog::mapStatus),
                 new FeatureMapping<>(ModellingcorePackage.Literals.MODEL_ELEMENT__ID, SysmlNames.ALIAS_ID,
                         (source, context) -> MapperUtils.require(context.traceability(), source, Element.class).getAliasIds().add(source.getId())));
+    }
+
+    /** Writes nothing when there is no description, rather than an empty documentation. */
+    private static void mapDescription(CapellaElement source, TransformationContext context) {
+        var description = source.getDescription();
+        if (description != null && !description.isBlank()) {
+            COMMON_UPDATE_SERVICE.setElementDescription(MapperUtils.require(context.traceability(), source, Element.class), description);
+        }
     }
 
     private static void mapStatus(CapellaElement source, TransformationContext context) {
@@ -174,13 +184,17 @@ public final class FeatureMappingCatalog {
                 new DocumentingMapping<>(CsPackage.Literals.COMPONENT__REALIZED_COMPONENTS, ARCADIA_PREFIX + ARCADIA_REALIZATION + PATH_SEPARATOR + ARCADIA_REALIZED),
                 new DocumentingMapping<>(CsPackage.Literals.COMPONENT__REALIZING_COMPONENTS, ARCADIA_PREFIX + ARCADIA_REALIZATION + PATH_SEPARATOR + ARCADIA_REALIZING),
                 new FeatureMapping<>(CsPackage.Literals.COMPONENT__ACTOR, ArcadiaNames.COMPONENT_IS_ACTOR,
-                        (source, context) -> COMMON_UPDATE_SERVICE.setBooleanAttribute(MapperUtils.require(context.traceability(), source, Usage.class), ArcadiaNames.COMPONENT,
-                                CommonQueryService.ARCADIA_IS_ACTOR,
-                                source.isActor())),
+                        (source, context) -> setFlag(source, CommonQueryService.ARCADIA_IS_ACTOR, source.isActor(), context)),
                 new FeatureMapping<>(CsPackage.Literals.COMPONENT__HUMAN, ArcadiaNames.COMPONENT_IS_HUMAN,
-                        (source, context) -> COMMON_UPDATE_SERVICE.setBooleanAttribute(MapperUtils.require(context.traceability(), source, Usage.class), ArcadiaNames.COMPONENT,
-                                CommonQueryService.ARCADIA_IS_HUMAN,
-                                source.isHuman())));
+                        (source, context) -> setFlag(source, CommonQueryService.ARCADIA_IS_HUMAN, source.isHuman(), context)));
+    }
+
+    /** Does not write false, which is the default value, unless the target already has a value to replace. */
+    private static void setFlag(Component source, String flag, boolean value, TransformationContext context) {
+        var target = MapperUtils.require(context.traceability(), source, Usage.class);
+        if (value || COMMON_QUERY_SERVICE.getFeatureReferenceExpression(target, flag).isPresent()) {
+            COMMON_UPDATE_SERVICE.setBooleanAttribute(target, ArcadiaNames.COMPONENT, flag, value);
+        }
     }
 
 }

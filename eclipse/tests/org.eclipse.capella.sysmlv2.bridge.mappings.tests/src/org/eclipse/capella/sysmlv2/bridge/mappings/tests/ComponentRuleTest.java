@@ -143,6 +143,23 @@ class ComponentRuleTest {
     }
 
     @Test
+    @Rule({ "COMP-02", "COMP-03" })
+    void defaultFlagsAreNotWritten() {
+        for (var flag : List.of(CommonQueryService.ARCADIA_IS_ACTOR, CommonQueryService.ARCADIA_IS_HUMAN)) {
+            assertFalse(ownedFeatures(part(CONTROLLER)).anyMatch(feature -> flag.equals(feature.getName())), flag);
+        }
+        assertFalse(ownedFeatures(part(ACTOR)).anyMatch(feature -> CommonQueryService.ARCADIA_IS_HUMAN.equals(feature.getName())));
+    }
+
+    @Test
+    void onlyExistingDescriptionsAreWritten() {
+        assertEquals("Checks the controller", QUERY.getArcadiaElementDescription(part(WATCHDOG)));
+        for (var source : List.of(CONTROLLER, SENSOR)) {
+            assertTrue(part(source).getDocumentation().isEmpty(), source.getName());
+        }
+    }
+
+    @Test
     @Rule({ "COMP-04", "NODE-01" })
     void nodesAreNodeComponents() {
         assertEquals("Arcadia::NodeComponent", type(part(NODE)));
@@ -356,6 +373,8 @@ class ComponentRuleTest {
         components.getOwnedLogicalComponents().add(LOGICAL_SYSTEM);
         LOGICAL_SYSTEM.getOwnedLogicalComponents().addAll(List.of(CONTROLLER, SENSOR, HOMONYM, WHEEL, ABSTRACT_HOST, SPECIFIC_HOST));
         CONTROLLER.getOwnedLogicalComponents().add(WATCHDOG);
+        WATCHDOG.setDescription("Checks the controller");
+        SENSOR.setDescription("");
         allocate(CONTROLLER, PROCESS);
         allocate(CONTROLLER, OTHER_PROCESS);
         realize(LOGICAL_SYSTEM, SYSTEM);
