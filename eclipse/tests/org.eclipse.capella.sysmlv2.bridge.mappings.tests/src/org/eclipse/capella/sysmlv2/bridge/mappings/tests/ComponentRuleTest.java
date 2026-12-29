@@ -31,6 +31,7 @@ import org.eclipse.syson.sysml.EndFeatureMembership;
 import org.eclipse.syson.sysml.Feature;
 import org.eclipse.syson.sysml.FeatureChaining;
 import org.eclipse.syson.sysml.FeatureTyping;
+import org.eclipse.syson.sysml.InterfaceUsage;
 import org.eclipse.syson.sysml.Package;
 import org.eclipse.syson.sysml.PartUsage;
 import org.eclipse.syson.sysml.PerformActionUsage;
@@ -46,10 +47,13 @@ import org.polarsys.capella.core.data.capellacommon.CapellacommonFactory;
 import org.polarsys.capella.core.data.capellacore.CapellacoreFactory;
 import org.polarsys.capella.core.data.cs.Component;
 import org.polarsys.capella.core.data.cs.CsFactory;
+import org.polarsys.capella.core.data.cs.Part;
 import org.polarsys.capella.core.data.ctx.CtxFactory;
 import org.polarsys.capella.core.data.ctx.SystemComponent;
 import org.polarsys.capella.core.data.fa.AbstractFunction;
+import org.polarsys.capella.core.data.fa.ComponentExchange;
 import org.polarsys.capella.core.data.fa.FaFactory;
+import org.polarsys.capella.core.data.fa.OrientationPortKind;
 import org.polarsys.capella.core.data.la.LaFactory;
 import org.polarsys.capella.core.data.la.LogicalComponent;
 import org.polarsys.capella.core.data.la.LogicalFunction;
@@ -95,6 +99,8 @@ class ComponentRuleTest {
     private static final LogicalFunction PROCESS = logicalFunction("Process");
     private static final LogicalFunction OTHER_PROCESS = logicalFunction("Process");
 
+    private static final ComponentExchange WHEEL_EXCHANGE = FaFactory.eINSTANCE.createComponentExchange();
+
     // Physical Architecture
     private static final PhysicalComponent PHYSICAL_SYSTEM = physical("Physical System", PhysicalComponentNature.UNSET);
     private static final PhysicalComponent NODE = physical("Board", PhysicalComponentNature.NODE);
@@ -123,10 +129,12 @@ class ComponentRuleTest {
     static void transformAllVariants() {
         var model = new CapellaForSysonResourceSet("Components");
         var engine = new TransformationEngine(new MapperRegistry(CapellaMapperCatalog.createMappers()), model.getResourceSet());
-        var sources = Stream.of(operationalAnalysis(), systemAnalysis(), logicalArchitecture(), physicalArchitecture())
+        var logicalArchitecture = logicalArchitecture();
+        var sources = Stream.of(operationalAnalysis(), systemAnalysis(), logicalArchitecture, physicalArchitecture())
                 .flatMap(architecture -> EObjectUtils.allContents(architecture).stream())
                 .toList();
-        result = engine.transformAll(sources, model.getDefaultStructure());
+        // Capella needs an editing domain to find the parts of a component.
+        CapellaTestFixtures.withEditingDomain(logicalArchitecture, () -> result = engine.transformAll(sources, model.getDefaultStructure()));
     }
 
     @Test
@@ -349,14 +357,23 @@ class ComponentRuleTest {
     @Rule("MIG-6")
     void componentWithSeveralPartsIsWrittenOnceAndReported() {
         assertEquals(1, generated(PartUsage.class).filter(part -> "Wheel".equals(part.getDeclaredName())).count());
-        KnownGap.of("MIG-6", () -> assertTrue(isReported(WHEEL)));
+        assertTrue(isReported(WHEEL));
+        assertFalse(isReported(CONTROLLER));
+    }
+
+    @Test
+    @Rule("MIG-6")
+    void exchangeConnectedToOneOfSeveralPartsIsWrittenAndReported() {
+        assertTrue(target(WHEEL_EXCHANGE) instanceof InterfaceUsage);
+        assertTrue(isReported(WHEEL_EXCHANGE));
     }
 
     @Test
     @Rule("MIG-52")
     void invalidHumanDecompositionIsMigratedAndReported() {
         assertSame(part(HUMAN_ACTOR), part((Component) HUMAN_ACTOR.getOwnedSystemComponents().getFirst()).getOwner());
-        KnownGap.of("MIG-52", () -> assertTrue(isReported(HUMAN_ACTOR)));
+        assertTrue(isReported(HUMAN_ACTOR));
+        assertFalse(isReported(ACTOR));
     }
 
     private static EObject operationalAnalysis() {
@@ -445,6 +462,20 @@ class ComponentRuleTest {
             part.setAbstractType(WHEEL);
             LOGICAL_SYSTEM.getOwnedFeatures().add(part);
         }
+        var wheelPort = FaFactory.eINSTANCE.createComponentPort("Rotation Out");
+        wheelPort.setOrientation(OrientationPortKind.OUT);
+        WHEEL.getOwnedFeatures().add(wheelPort);
+        var controllerPort = FaFactory.eINSTANCE.createComponentPort("Rotation In");
+        controllerPort.setOrientation(OrientationPortKind.IN);
+        CONTROLLER.getOwnedFeatures().add(controllerPort);
+        var wheelEnd = FaFactory.eINSTANCE.createComponentExchangeEnd();
+        wheelEnd.setPort(wheelPort);
+        wheelEnd.setPart((Part) LOGICAL_SYSTEM.getOwnedFeatures().getLast());
+        WHEEL_EXCHANGE.setName("Rotation");
+        WHEEL_EXCHANGE.getOwnedComponentExchangeEnds().add(wheelEnd);
+        WHEEL_EXCHANGE.setSource(wheelEnd);
+        WHEEL_EXCHANGE.setTarget(controllerPort);
+        LOGICAL_SYSTEM.getOwnedComponentExchanges().add(WHEEL_EXCHANGE);
 
         ABSTRACT_HOST.setAbstract(true);
         var generalization = CapellacoreFactory.eINSTANCE.createGeneralization();

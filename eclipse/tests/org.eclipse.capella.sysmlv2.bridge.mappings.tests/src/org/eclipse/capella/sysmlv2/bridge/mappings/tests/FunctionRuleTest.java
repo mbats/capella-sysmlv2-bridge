@@ -38,6 +38,7 @@ import org.polarsys.capella.core.data.ctx.CtxFactory;
 import org.polarsys.capella.core.data.ctx.SystemFunction;
 import org.polarsys.capella.core.data.fa.AbstractFunction;
 import org.polarsys.capella.core.data.fa.FaFactory;
+import org.polarsys.capella.core.data.fa.FunctionalChain;
 import org.polarsys.capella.core.data.fa.FunctionalExchange;
 import org.polarsys.capella.core.data.la.LaFactory;
 import org.polarsys.capella.core.data.la.LogicalFunction;
@@ -67,6 +68,7 @@ class FunctionRuleTest {
     private static final LogicalFunctionPkg ARCHIVE = logicalPackage("Archive");
     private static final LogicalFunctionPkg POWER = logicalPackage("Power Management");
     private static final FunctionalExchange ROOT_EXCHANGE = FaFactory.eINSTANCE.createFunctionalExchange();
+    private static final FunctionalChain EMPTY_CHAIN = FaFactory.eINSTANCE.createFunctionalChain("Empty Chain");
     private static final FunctionalExchange EXCHANGE = FaFactory.eINSTANCE.createFunctionalExchange();
 
     private static TransformationResult result;
@@ -79,7 +81,7 @@ class FunctionRuleTest {
                 .flatMap(architecture -> EObjectUtils.allContents(architecture).stream())
                 .toList();
         result = engine.transformAll(sources, model.getDefaultStructure());
-        assertEquals(List.of(), result.diagnostics());
+        assertEquals(List.of(EMPTY_CHAIN), result.diagnostics().stream().map(diagnostic -> diagnostic.source()).toList());
     }
 
     @Test
@@ -126,6 +128,12 @@ class FunctionRuleTest {
         assertEquals("Second Root", target(SECOND_ROOT).getDeclaredName());
         assertSame(target(FUNCTIONS), target(SECOND_ROOT).getOwner());
         assertSame(target(FUNCTIONS), target(ROOT_EXCHANGE).getOwner());
+    }
+
+    @Test
+    @Rule("MIG-52")
+    void emptyChainsAreMigratedAndReported() {
+        KnownGap.of("MIG-52", () -> assertTrue(result.traceability().lookupTarget(EMPTY_CHAIN).isPresent()));
     }
 
     private static void assertPackage(String name, Element owner, EObject source) {
@@ -180,6 +188,7 @@ class FunctionRuleTest {
         EXCHANGE.setSource(output);
         EXCHANGE.setTarget(input);
         ROOT.getOwnedFunctionalExchanges().add(EXCHANGE);
+        ROOT.getOwnedFunctionalChains().add(EMPTY_CHAIN);
         var rootInput = FaFactory.eINSTANCE.createFunctionInputPort("Root In");
         SECOND_ROOT.getInputs().add(rootInput);
         ROOT_EXCHANGE.setName("Root Data");

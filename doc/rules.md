@@ -57,7 +57,7 @@ They are described in [Capella to SysML v2 migration rules](migration-rules.md).
 | MIG-3 | todo | Model name and short name | - | - |
 | MIG-4 | gap | Sibling functions, components or function ports with the same name. They are not renamed | - | [ComponentRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/ComponentRuleTest.java) |
 | MIG-5 | todo | Exchanges with the same name | - | - |
-| MIG-6 | gap | Component typed by several parts (multipart mode). It is written once, but not reported | - | [ComponentRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/ComponentRuleTest.java) |
+| MIG-6 | covered | Component typed by several parts (multipart mode). It is written once and reported, with the exchanges connected to its parts | [ComponentExchangeMapper](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/fa/ComponentExchangeMapper.java), [FeatureMappingCatalog](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/FeatureMappingCatalog.java) | [ComponentRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/ComponentRuleTest.java) |
 | MIG-7 | covered | Non-root physical component of unset nature. Behavior, unless it is an actor or contains nodes | [PhysicalComponentMapper](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/pa/PhysicalComponentMapper.java) | [ComponentRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/ComponentRuleTest.java) |
 | MIG-8 | todo | Function without name | - | - |
 | MIG-9 | todo | Port with the same name as a sub-function, a sub-component or an opposite port | - | - |
@@ -103,7 +103,7 @@ They are described in [Capella to SysML v2 migration rules](migration-rules.md).
 | MIG-49 | todo | Elements exposed by a view | - | - |
 | MIG-50 | todo | Association navigable both ways | - | - |
 | MIG-51 | todo | Diagram attached to a region | - | - |
-| MIG-52 | gap | Invalid but saved Capella models. Invalid models are migrated, but the deviation is not reported | - | [ComponentRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/ComponentRuleTest.java) |
+| MIG-52 | gap | Invalid but saved Capella models. Human components with sub-components are migrated and reported, but empty functional chains are reported without being migrated | [FeatureMappingCatalog](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/FeatureMappingCatalog.java) | [ComponentRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/ComponentRuleTest.java), [FunctionRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/FunctionRuleTest.java) |
 | MIG-53 | todo | Two naming modes. The two naming modes come with the renaming of MIG-4 | - | - |
 | MIG-54 | todo | Realization of a function port | - | - |
 | MIG-55 | todo | Scenario named like its type: qualified type | - | - |

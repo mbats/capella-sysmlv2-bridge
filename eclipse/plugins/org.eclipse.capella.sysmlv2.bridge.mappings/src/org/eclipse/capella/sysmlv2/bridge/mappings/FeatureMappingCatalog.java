@@ -186,7 +186,25 @@ public final class FeatureMappingCatalog {
                 new FeatureMapping<>(CsPackage.Literals.COMPONENT__ACTOR, ArcadiaNames.COMPONENT_IS_ACTOR,
                         (source, context) -> setFlag(source, CommonQueryService.ARCADIA_IS_ACTOR, source.isActor(), context)),
                 new FeatureMapping<>(CsPackage.Literals.COMPONENT__HUMAN, ArcadiaNames.COMPONENT_IS_HUMAN,
-                        (source, context) -> setFlag(source, CommonQueryService.ARCADIA_IS_HUMAN, source.isHuman(), context)));
+                        FeatureMappingCatalog::mapHuman),
+                new FeatureMapping<>(CsPackage.Literals.COMPONENT__REPRESENTING_PARTS, SysmlNames.OWNED_RELATIONSHIP, FeatureMappingCatalog::reportSeveralParts));
+    }
+
+    @Rule("MIG-52")
+    private static void mapHuman(Component source, TransformationContext context) {
+        setFlag(source, CommonQueryService.ARCADIA_IS_HUMAN, source.isHuman(), context);
+        if (source.isHuman() && source.eContents().stream().anyMatch(Component.class::isInstance)) {
+            context.diagnostics().addWarning(source, "Human component with sub-components, which is invalid in Capella: it is migrated as it is");
+        }
+    }
+
+    /** The component is written once, whatever the number of its parts. */
+    @Rule("MIG-6")
+    private static void reportSeveralParts(Component source, TransformationContext context) {
+        var parts = source.getRepresentingParts().size();
+        if (parts > 1) {
+            context.diagnostics().addWarning(source, "Component used by " + parts + " parts: it is written once");
+        }
     }
 
     /** Does not write false, which is the default value, unless the target already has a value to replace. */

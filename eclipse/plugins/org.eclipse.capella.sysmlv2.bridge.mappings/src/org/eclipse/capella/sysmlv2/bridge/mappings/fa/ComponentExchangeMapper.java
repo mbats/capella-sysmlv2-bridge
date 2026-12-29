@@ -28,6 +28,7 @@ import org.eclipse.capella.model.transverse.services.CommonUpdateService;
 import org.eclipse.capella.sysmlv2.bridge.mappings.ArcadiaNames;
 import org.eclipse.capella.sysmlv2.bridge.mappings.FeatureMappingCatalog;
 import org.eclipse.capella.sysmlv2.bridge.mappings.MapperUtils;
+import org.eclipse.capella.sysmlv2.bridge.mappings.Rule;
 import org.eclipse.capella.sysmlv2.bridge.mappings.SysmlNames;
 import org.eclipse.emf.ecore.EClass;
 import org.eclipse.emf.ecore.EObject;
@@ -42,7 +43,9 @@ import org.obeonetwork.capella.sysmlv2.transformer.mapping.FeatureMapping;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.EObjectUtils;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.TransformationContext;
 import org.polarsys.capella.common.data.modellingcore.ModellingcorePackage;
+import org.polarsys.capella.core.data.cs.Component;
 import org.polarsys.capella.core.data.fa.ComponentExchange;
+import org.polarsys.capella.core.data.fa.ComponentExchangeEnd;
 import org.polarsys.capella.core.data.fa.FaPackage;
 import org.polarsys.capella.core.data.oa.CommunicationMean;
 
@@ -84,7 +87,19 @@ public final class ComponentExchangeMapper extends ElementMapper<ComponentExchan
         }
         var from = MapperUtils.require(context.traceability(), endpoints.getFirst(), endpointType);
         var to = MapperUtils.require(context.traceability(), endpoints.getLast(), endpointType);
+        reportLostPart(source, source.getSource(), context);
+        reportLostPart(source, source.getTarget(), context);
         return CREATION_SERVICE.createComponentExchange(from, to);
+    }
+
+    /** An exchange can be connected to one of the parts of a component, but the component is written once. */
+    @Rule("MIG-6")
+    private static void reportLostPart(ComponentExchange source, EObject end, TransformationContext context) {
+        if (end instanceof ComponentExchangeEnd exchangeEnd && exchangeEnd.getPart() != null
+                && exchangeEnd.getPart().getAbstractType() instanceof Component component && component.getRepresentingParts().size() > 1) {
+            context.diagnostics().addWarning(source, "Exchange connected to the part " + EObjectUtils.describe(exchangeEnd.getPart())
+                    + " of a component used by several parts: it is connected to the component");
+        }
     }
 
     @Override
