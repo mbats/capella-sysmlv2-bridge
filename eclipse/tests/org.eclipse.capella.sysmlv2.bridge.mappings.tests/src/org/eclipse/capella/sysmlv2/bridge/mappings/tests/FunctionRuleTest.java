@@ -17,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.eclipse.capella.model.transverse.services.CommonQueryService;
@@ -53,6 +55,8 @@ import org.polarsys.capella.core.data.pa.PhysicalFunction;
  */
 class FunctionRuleTest {
 
+    private static final CommonQueryService QUERY = new CommonQueryService();
+
     private static final OperationalActivity ACTIVITY = named(OaFactory.eINSTANCE.createOperationalActivity(), "Packaged");
     private static final SystemFunction SYSTEM_FUNCTION = named(CtxFactory.eINSTANCE.createSystemFunction(), "Packaged");
     private static final PhysicalFunction PHYSICAL_FUNCTION = named(PaFactory.eINSTANCE.createPhysicalFunction(), "Packaged");
@@ -69,6 +73,8 @@ class FunctionRuleTest {
     private static final LogicalFunctionPkg POWER = logicalPackage("Power Management");
     private static final FunctionalExchange ROOT_EXCHANGE = FaFactory.eINSTANCE.createFunctionalExchange();
     private static final FunctionalChain EMPTY_CHAIN = FaFactory.eINSTANCE.createFunctionalChain("Empty Chain");
+    private static final FunctionalChain CAPABILITY_CHAIN = FaFactory.eINSTANCE.createFunctionalChain("Capability Chain");
+    private static final FunctionalChain FUNCTION_CHAIN = FaFactory.eINSTANCE.createFunctionalChain("Function Chain");
     private static final FunctionalExchange EXCHANGE = FaFactory.eINSTANCE.createFunctionalExchange();
 
     private static TransformationResult result;
@@ -81,7 +87,8 @@ class FunctionRuleTest {
                 .flatMap(architecture -> EObjectUtils.allContents(architecture).stream())
                 .toList();
         result = engine.transformAll(sources, model.getDefaultStructure());
-        assertEquals(List.of(EMPTY_CHAIN), result.diagnostics().stream().map(diagnostic -> diagnostic.source()).toList());
+        assertEquals(Set.of(EMPTY_CHAIN, CAPABILITY_CHAIN, FUNCTION_CHAIN),
+                result.diagnostics().stream().map(diagnostic -> diagnostic.source()).collect(Collectors.toSet()));
     }
 
     @Test
@@ -118,7 +125,7 @@ class FunctionRuleTest {
     void functionsInPackagesKeepTheirExchangesAndRealizations() {
         assertTrue(target(EXCHANGE) instanceof FlowUsage);
         assertSame(target(ROOT), target(EXCHANGE).getOwner());
-        assertEquals(List.of(target(SYSTEM_FUNCTION)), new CommonQueryService().getRealized((ActionUsage) target(LOG)));
+        assertEquals(List.of(target(SYSTEM_FUNCTION)), QUERY.getRealized((ActionUsage) target(LOG)));
     }
 
     @Test
@@ -133,7 +140,14 @@ class FunctionRuleTest {
     @Test
     @Rule("MIG-52")
     void emptyChainsAreMigratedAndReported() {
-        KnownGap.of("MIG-52", () -> assertTrue(result.traceability().lookupTarget(EMPTY_CHAIN).isPresent()));
+        for (var chain : List.of(EMPTY_CHAIN, CAPABILITY_CHAIN, FUNCTION_CHAIN)) {
+            assertTrue(QUERY.isFunctionalChain(target(chain)), chain.getName());
+            assertEquals(chain.getName(), target(chain).getDeclaredName());
+            assertSame(target(chain.eContainer()), target(chain).getOwner());
+            assertEquals(1, result.diagnostics().stream().filter(diagnostic -> diagnostic.source() == chain).count());
+        }
+        assertEquals(List.of(), QUERY.getInvolvedFunctions((ActionUsage) target(EMPTY_CHAIN)));
+        assertEquals(List.of(target(LOG), target(STORE)), QUERY.getInvolvedFunctions((ActionUsage) target(FUNCTION_CHAIN)));
     }
 
     private static void assertPackage(String name, Element owner, EObject source) {
@@ -188,7 +202,17 @@ class FunctionRuleTest {
         EXCHANGE.setSource(output);
         EXCHANGE.setTarget(input);
         ROOT.getOwnedFunctionalExchanges().add(EXCHANGE);
-        ROOT.getOwnedFunctionalChains().add(EMPTY_CHAIN);
+        ROOT.getOwnedFunctionalChains().addAll(List.of(EMPTY_CHAIN, FUNCTION_CHAIN));
+        for (var function : List.of(LOG, STORE, LOG)) {
+            var involvement = FaFactory.eINSTANCE.createFunctionalChainInvolvementFunction();
+            involvement.setInvolved(function);
+            FUNCTION_CHAIN.getOwnedFunctionalChainInvolvements().add(involvement);
+        }
+        var capabilities = LaFactory.eINSTANCE.createCapabilityRealizationPkg();
+        var capability = LaFactory.eINSTANCE.createCapabilityRealization("Capability");
+        architecture.setOwnedAbstractCapabilityPkg(capabilities);
+        capabilities.getOwnedCapabilityRealizations().add(capability);
+        capability.getOwnedFunctionalChains().add(CAPABILITY_CHAIN);
         var rootInput = FaFactory.eINSTANCE.createFunctionInputPort("Root In");
         SECOND_ROOT.getInputs().add(rootInput);
         ROOT_EXCHANGE.setName("Root Data");

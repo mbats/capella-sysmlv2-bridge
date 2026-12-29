@@ -59,7 +59,7 @@ import org.polarsys.capella.core.data.la.LogicalComponent;
 class ApplicationServicesTest {
 
     @Test
-    void logsSkippedChainWarningOnceWithoutFailingTransformation(@TempDir Path outputDirectory) throws IOException {
+    void logsEmptyChainWarningOnceWithoutFailingTransformation(@TempDir Path outputDirectory) throws IOException {
         var component = LaFactory.eINSTANCE.createLogicalComponent();
         var architecture = logicalArchitectureContaining(component);
         var functions = LaFactory.eINSTANCE.createLogicalFunctionPkg();
@@ -97,8 +97,8 @@ class ApplicationServicesTest {
             var transformation = ModelTransformationUtils.transform(architecture, "Warnings");
             assertTrue(transformation.result().diagnostics().stream()
                     .noneMatch(diagnostic -> diagnostic.severity() == DiagnosticSeverity.ERROR));
-            assertTrue(transformation.result().traceability().isSkipped(chain));
-            assertTrue(transformation.result().traceability().isSkipped(realization));
+            assertTrue(transformation.result().traceability().lookupTarget(chain).isPresent());
+            assertFalse(transformation.result().traceability().isMapped(realization));
             var input = Files.writeString(outputDirectory.resolve("input.zip"), "input archive");
             TransformationReportingUtils.generate(transformation, new TransformationRequest(input, outputDirectory), Instant.now());
             assertEquals(1, records.stream().filter(logRecord -> logRecord.getLevel() == Level.WARNING
