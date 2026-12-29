@@ -29,6 +29,8 @@ import org.eclipse.emf.ecore.xmi.impl.XMIResourceImpl;
 import org.eclipse.sirius.components.emf.services.JSONResourceFactory;
 import org.eclipse.syson.application.configuration.SysONDefaultLibrariesConfiguration;
 import org.eclipse.syson.application.configuration.SysONLoadDefaultLibrariesOnApplicationStartConfiguration;
+import org.eclipse.syson.sysml.Element;
+import org.eclipse.syson.sysml.metamodel.services.textual.SysONTextSerializer;
 import org.eclipse.syson.sysml.services.SysMLParsingService;
 
 /**
@@ -80,6 +82,10 @@ final class SysmlModels {
             INSTANCE.resourceSet.getResources().remove(resource);
             return resource.getContents().getFirst();
         });
+    }
+
+    static String toText(EObject model) {
+        return new SysONTextSerializer().serialize((Element) model);
     }
 
     /** Resolves the references to the library while it is loaded. EcoreUtil.resolveAll also computes every derived feature. */

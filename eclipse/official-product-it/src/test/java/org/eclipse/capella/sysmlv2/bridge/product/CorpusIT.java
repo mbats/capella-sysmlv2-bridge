@@ -28,6 +28,8 @@ import org.junit.jupiter.params.provider.MethodSource;
  *
  * The cases that have a file in known-deviations are also compared with their expected model: the differences must be
  * exactly the listed ones, each with the rule that explains it. Only components are compared for now.
+ *
+ * The cases that have a file in reference-output must also give exactly this text.
  */
 class CorpusIT {
 
@@ -53,6 +55,16 @@ class CorpusIT {
         if (Files.exists(knownDeviations)) {
             compareComponents(name, generated, knownDeviations, output.resolve("deviations.txt"));
         }
+        var reference = Path.of("src/test/resources/reference-output", name + ".sysml");
+        if (Files.exists(reference)) {
+            compareText(reference, generated, output.resolve(name + ".sysml"));
+        }
+    }
+
+    private static void compareText(Path reference, Path generated, Path report) throws IOException {
+        Files.writeString(report, SysmlModels.toText(SysmlModels.generated(generated)));
+        assertEquals(String.join("\n", Files.readAllLines(reference)), String.join("\n", Files.readAllLines(report)),
+                "The generated text has changed. If this is expected, replace the reference with " + report);
     }
 
     private static void compareComponents(String name, Path generated, Path knownDeviations, Path report) throws IOException {

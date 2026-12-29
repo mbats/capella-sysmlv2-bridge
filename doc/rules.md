@@ -10,6 +10,14 @@ This is the list of the rules that the bridge must follow. To find a rule, searc
 
 `RuleRegistryIT` checks that this table matches the code. See [Testing the Migration Rules](migration-tests.adoc) to add or implement a rule.
 
+## Waiting for SysON
+
+These rules depend on a SysON issue. Check them again when the issue is closed.
+
+- `STRUCT-13`: SysON does not resolve the `self` end of the default realizations ([syson#2722](https://github.com/eclipse-syson/syson/issues/2722)). Keep the realization written by the mapper until then, even if it is a duplicate.
+- `COMP-08`: with a feature chain (`perform a.b`), SysON does not find the performed action ([syson#2541](https://github.com/eclipse-syson/syson/issues/2541)). The bridge refers to the function directly (`perform a::b`).
+- `REAL-01`: the realizations are correct in the model, but SysON exports them as `connection` instead of `allocation` ([syson#2890](https://github.com/eclipse-syson/syson/issues/2890)).
+
 ## Mapping rules
 
 They are described in the [mapping of the Arcadia library](https://github.com/eclipse-capella/arcadia-sysmlv2-lib/tree/87f1b4f/doc/mapping). Only the rules on components are listed for now. No test checks that this list is complete: compare it with the mapping when the version of the library changes.

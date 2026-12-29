@@ -55,6 +55,9 @@ For each case, the Capella project (`input`), the SysML v2 model it must give (`
 `eclipse/official-product-it/src/test/resources/known-deviations`::
 The known differences between the generated and the expected models.
 
+`eclipse/official-product-it/src/test/resources/reference-output`::
+The text that the bridge generates today for a case.
+
 == Rule Tests
 
 The mapper gives the rules it implements with `@Rule`, on the method or the constant concerned:
@@ -120,6 +123,14 @@ NODE-01 unexpected component Physical Architecture / Structure / Physical System
 ----
 
 The test fails when a deviation appears, and also when a known one disappears. The current differences are written, without their rule, to `eclipse/official-product-it/target/runtime/<case>/deviations.txt`.
+
+=== Reference Output
+
+When a case has a file in `reference-output`, which is so far true for `05-component-canonical` only, `CorpusIT` also exports the generated model to text with SysON. The text must be exactly the one of this file. It shows every change of the output, including what the comparison of components does not cover.
+
+This file is what the bridge generates today, not what it should generate. The `README.md` next to it lists the differences with the expected model, with their rule or their SysON issue.
+
+When a change is expected, review the difference, then replace the file with `eclipse/official-product-it/target/runtime/<case>/<case>.sysml`.
 
 == Real Models
 
