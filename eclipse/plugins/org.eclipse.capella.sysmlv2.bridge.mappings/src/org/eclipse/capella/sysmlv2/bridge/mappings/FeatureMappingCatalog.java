@@ -19,7 +19,9 @@ import static org.eclipse.capella.model.transverse.services.CommonQueryService.A
 import static org.eclipse.capella.model.transverse.services.CommonQueryService.PATH_SEPARATOR;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.eclipse.capella.model.transverse.services.CommonQueryService;
@@ -83,7 +85,7 @@ public final class FeatureMappingCatalog {
     @Rule({ "ELEM-02", "MIG-1" })
     public static <S extends NamedElement> List<FeatureMapping<S>> getArcadiaElementMappings() {
         var name = new FeatureMapping<S>(ModellingcorePackage.Literals.ABSTRACT_NAMED_ELEMENT__NAME, SysmlNames.DECLARED_NAME,
-                (source, context) -> MapperUtils.require(context.traceability(), source, Element.class).setDeclaredName(source.getName()));
+                FeatureMappingCatalog::mapName);
         return Stream.concat(Stream.of(name), FeatureMappingCatalog.<S> getArcadiaElementMetadataMappings().stream()).toList();
     }
 
@@ -101,6 +103,15 @@ public final class FeatureMappingCatalog {
                 new FeatureMapping<>(CapellacorePackage.Literals.CAPELLA_ELEMENT__STATUS, ArcadiaNames.STATUS, FeatureMappingCatalog::mapStatus),
                 new FeatureMapping<>(ModellingcorePackage.Literals.MODEL_ELEMENT__ID, SysmlNames.ALIAS_ID,
                         (source, context) -> MapperUtils.require(context.traceability(), source, Element.class).getAliasIds().add(source.getId())));
+    }
+
+    @Rule("MIG-4")
+    private static void mapName(NamedElement source, TransformationContext context) {
+        var name = UniqueNames.of(source);
+        MapperUtils.require(context.traceability(), source, Element.class).setDeclaredName(name);
+        if (!Objects.equals(name, source.getName())) {
+            context.diagnostics().addWarning(source, "Name conflict (I_19): '" + source.getName() + "' is renamed '" + name + "'");
+        }
     }
 
     /** Writes nothing when there is no description, rather than an empty documentation. */
@@ -177,7 +188,7 @@ public final class FeatureMappingCatalog {
     public static <S extends Component> List<FeatureMapping<S>> getComponentMappings() {
         return List.of(
                 new FeatureMapping<>(FaPackage.Literals.ABSTRACT_FUNCTIONAL_BLOCK__OWNED_FUNCTIONAL_ALLOCATION, ArcadiaNames.COMPONENT_ALLOCATED_FUNCTIONS,
-                        (source, context) -> MapperUtils.addFunctionAllocation(source, MapperUtils.require(context.traceability(), source, Usage.class), context.traceability())),
+                        (source, context) -> MapperUtils.addFunctionAllocation(source, MapperUtils.require(context.traceability(), source, Usage.class), context)),
                 new FeatureMapping<>(CsPackage.Literals.COMPONENT__OWNED_COMPONENT_REALIZATIONS,
                         ARCADIA_PREFIX + ARCADIA_REALIZATION + PATH_SEPARATOR + ARCADIA_REALIZED, ARCADIA_PREFIX + ARCADIA_REALIZATION,
                         (source, context) -> MapperUtils.mapRealizationLinks(source.getOwnedComponentRealizations(), context.traceability())),
@@ -201,9 +212,11 @@ public final class FeatureMappingCatalog {
     /** The component is written once, whatever the number of its parts. */
     @Rule("MIG-6")
     private static void reportSeveralParts(Component source, TransformationContext context) {
-        var parts = source.getRepresentingParts().size();
-        if (parts > 1) {
-            context.diagnostics().addWarning(source, "Component used by " + parts + " parts: it is written once");
+        var parts = source.getRepresentingParts();
+        if (parts.size() > 1) {
+            var written = parts.stream().filter(part -> part.eContainer() == source.eContainer()).findFirst().orElse(parts.getFirst());
+            context.diagnostics().addWarning(source, "Component used by " + parts.size() + " parts: it is written once, without "
+                    + parts.stream().filter(part -> part != written).map(EObjectUtils::describe).collect(Collectors.joining(", ")));
         }
     }
 

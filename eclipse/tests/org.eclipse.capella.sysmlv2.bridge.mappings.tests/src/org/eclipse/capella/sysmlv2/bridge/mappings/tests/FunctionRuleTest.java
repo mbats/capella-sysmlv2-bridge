@@ -40,6 +40,9 @@ import org.polarsys.capella.core.data.ctx.CtxFactory;
 import org.polarsys.capella.core.data.ctx.SystemFunction;
 import org.polarsys.capella.core.data.fa.AbstractFunction;
 import org.polarsys.capella.core.data.fa.FaFactory;
+import org.polarsys.capella.core.data.fa.FunctionInputPort;
+import org.polarsys.capella.core.data.fa.FunctionOutputPort;
+import org.polarsys.capella.core.data.fa.FunctionPort;
 import org.polarsys.capella.core.data.fa.FunctionalChain;
 import org.polarsys.capella.core.data.fa.FunctionalExchange;
 import org.polarsys.capella.core.data.la.LaFactory;
@@ -75,6 +78,9 @@ class FunctionRuleTest {
     private static final FunctionalChain EMPTY_CHAIN = FaFactory.eINSTANCE.createFunctionalChain("Empty Chain");
     private static final FunctionalChain CAPABILITY_CHAIN = FaFactory.eINSTANCE.createFunctionalChain("Capability Chain");
     private static final FunctionalChain FUNCTION_CHAIN = FaFactory.eINSTANCE.createFunctionalChain("Function Chain");
+    private static final List<LogicalFunction> HOMONYMS = List.of(logical("Same"), logical("Same"), logical("Same (2)"));
+    private static final List<FunctionPort> PORTS = List.of(FaFactory.eINSTANCE.createFunctionOutputPort("Out"),
+            FaFactory.eINSTANCE.createFunctionOutputPort("Out"), FaFactory.eINSTANCE.createFunctionInputPort("Out"));
     private static final FunctionalExchange EXCHANGE = FaFactory.eINSTANCE.createFunctionalExchange();
 
     private static TransformationResult result;
@@ -87,7 +93,7 @@ class FunctionRuleTest {
                 .flatMap(architecture -> EObjectUtils.allContents(architecture).stream())
                 .toList();
         result = engine.transformAll(sources, model.getDefaultStructure());
-        assertEquals(Set.of(EMPTY_CHAIN, CAPABILITY_CHAIN, FUNCTION_CHAIN),
+        assertEquals(Set.of(EMPTY_CHAIN, CAPABILITY_CHAIN, FUNCTION_CHAIN, HOMONYMS.get(1), PORTS.get(1)),
                 result.diagnostics().stream().map(diagnostic -> diagnostic.source()).collect(Collectors.toSet()));
     }
 
@@ -135,6 +141,13 @@ class FunctionRuleTest {
         assertEquals("Second Root", target(SECOND_ROOT).getDeclaredName());
         assertSame(target(FUNCTIONS), target(SECOND_ROOT).getOwner());
         assertSame(target(FUNCTIONS), target(ROOT_EXCHANGE).getOwner());
+    }
+
+    @Test
+    @Rule("MIG-4")
+    void siblingHomonymsAreRenamed() {
+        assertEquals(List.of("Same", "Same (3)", "Same (2)"), HOMONYMS.stream().map(source -> target(source).getDeclaredName()).toList());
+        assertEquals(List.of("Out", "Out (2)", "Out"), PORTS.stream().map(source -> target(source).getDeclaredName()).toList());
     }
 
     @Test
@@ -188,6 +201,9 @@ class FunctionRuleTest {
         FUNCTIONS.getOwnedLogicalFunctions().addAll(List.of(ROOT, SECOND_ROOT));
         FUNCTIONS.getOwnedLogicalFunctionPkgs().add(POWER);
         POWER.getOwnedLogicalFunctions().add(MANAGE);
+        MANAGE.getOwnedFunctions().addAll(HOMONYMS);
+        MANAGE.getOutputs().addAll(List.of((FunctionOutputPort) PORTS.get(0), (FunctionOutputPort) PORTS.get(1)));
+        MANAGE.getInputs().add((FunctionInputPort) PORTS.get(2));
         ROOT.getOwnedLogicalFunctionPkgs().add(UTILITIES);
         UTILITIES.getOwnedLogicalFunctions().add(LOG);
         LOG.getOwnedFunctions().add(FORMAT);

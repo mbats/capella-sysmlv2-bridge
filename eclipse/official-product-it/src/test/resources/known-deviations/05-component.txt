@@ -1,7 +1,4 @@
 # Known differences between the components generated for 05-component and the expected ones: <rule> <difference>
 
-MIG-4 missing component Logical Architecture / Structure / Logical System / Sensor (2) : Component
-MIG-4 unexpected component Logical Architecture / Structure / Logical System / Sensor : Component
-
 STRUCT-13 unexpected realization Logical Architecture / Structure / Logical System -> System Analysis / Structure / System
 STRUCT-13 unexpected realization Physical Architecture / Structure / Physical System -> Logical Architecture / Structure / Logical System

@@ -12,6 +12,7 @@
  *******************************************************************************/
 package org.eclipse.capella.sysmlv2.bridge.mappings;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -26,9 +27,11 @@ import org.eclipse.syson.sysml.ActionUsage;
 import org.eclipse.syson.sysml.Element;
 import org.eclipse.syson.sysml.Package;
 import org.eclipse.syson.sysml.PartUsage;
+import org.eclipse.syson.sysml.PerformActionUsage;
 import org.eclipse.syson.sysml.Usage;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.EObjectUtils;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.Traceability;
+import org.obeonetwork.capella.sysmlv2.transformer.transformation.TransformationContext;
 import org.polarsys.capella.common.data.modellingcore.AbstractTrace;
 import org.polarsys.capella.core.data.capellacore.Structure;
 import org.polarsys.capella.core.data.cs.BlockArchitecture;
@@ -61,11 +64,13 @@ public class MapperUtils {
      *            Capella element owning the allocations
      * @param target
      *            The transformed source
-     * @param traceability
-     *            source-to-target correspondences and allocation outcomes
+     * @param context
+     *            transformation context
      */
     @Rule("COMP-08")
-    public static void addFunctionAllocation(Component source, Usage target, Traceability traceability) {
+    public static void addFunctionAllocation(Component source, Usage target, TransformationContext context) {
+        var traceability = context.traceability();
+        var performedFunctions = new ArrayList<AbstractFunction>();
         source.getOwnedFunctionalAllocation().forEach(allocation -> {
             var resolvedFunction = Optional.ofNullable(allocation.getTargetElement())
                     .filter(function -> !function.eIsProxy());
@@ -78,9 +83,26 @@ public class MapperUtils {
                     .map(ActionUsage.class::cast)
                     .ifPresentOrElse(action -> {
                         COMMON_UPDATE_SERVICE.setPerformAction(target, action);
+                        performedFunctions.add((AbstractFunction) resolvedFunction.get());
+                        renameLastPerform(source, target, performedFunctions, context);
                         traceability.markMapped(allocation);
                     }, () -> traceability.unregister(allocation));
         });
+    }
+
+    /** A perform without name takes the name of its function: the next functions with the same name need another one. */
+    @Rule("MIG-94")
+    private static void renameLastPerform(Component source, Usage target, List<AbstractFunction> performedFunctions, TransformationContext context) {
+        var names = performedFunctions.stream().map(UniqueNames::of).toList();
+        var name = UniqueNames.of(names).getLast();
+        if (!Objects.equals(name, names.getLast())) {
+            target.getOwnedElement().stream()
+                    .filter(PerformActionUsage.class::isInstance)
+                    .reduce((first, second) -> second)
+                    .ifPresent(perform -> perform.setDeclaredName(name));
+            context.diagnostics().addWarning(source, "Several allocated functions are named '" + names.getLast() + "': the allocation of "
+                    + EObjectUtils.describe(performedFunctions.getLast()) + " is named '" + name + "'");
+        }
     }
 
     /**

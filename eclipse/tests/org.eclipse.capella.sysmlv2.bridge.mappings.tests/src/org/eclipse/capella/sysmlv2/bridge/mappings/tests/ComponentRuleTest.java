@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -247,8 +248,8 @@ class ComponentRuleTest {
     @Test
     @Rule("MIG-94")
     void allocatedFunctionsWithTheSameNameAreRenamed() {
-        KnownGap.of("MIG-94", () -> assertEquals("Process (2)",
-                performs(part(CONTROLLER)).map(Element::getDeclaredName).toList().getLast()));
+        assertEquals(Arrays.asList(null, "Process (2)"), performs(part(CONTROLLER)).map(Element::getDeclaredName).toList());
+        assertTrue(isReported(CONTROLLER));
     }
 
     @Test
@@ -350,15 +351,20 @@ class ComponentRuleTest {
     @Rule("MIG-4")
     void siblingHomonymsAreRenamed() {
         assertEquals("Sensor", part(SENSOR).getDeclaredName());
-        KnownGap.of("MIG-4", () -> assertEquals("Sensor (2)", part(HOMONYM).getDeclaredName()));
+        assertEquals("Sensor (2)", part(HOMONYM).getDeclaredName());
+        assertFalse(isReported(SENSOR));
+        assertTrue(isReported(HOMONYM));
     }
 
     @Test
     @Rule("MIG-6")
     void componentWithSeveralPartsIsWrittenOnceAndReported() {
         assertEquals(1, generated(PartUsage.class).filter(part -> "Wheel".equals(part.getDeclaredName())).count());
-        assertTrue(isReported(WHEEL));
-        assertFalse(isReported(CONTROLLER));
+        var message = result.diagnostics().stream().filter(diagnostic -> diagnostic.source() == WHEEL).findFirst().orElseThrow().message();
+        assertTrue(message.contains("2 parts"), message);
+        assertTrue(message.contains("› Second Wheel"), message);
+        assertFalse(message.contains("› Wheel"), message);
+        assertFalse(isReported(SENSOR));
     }
 
     @Test
