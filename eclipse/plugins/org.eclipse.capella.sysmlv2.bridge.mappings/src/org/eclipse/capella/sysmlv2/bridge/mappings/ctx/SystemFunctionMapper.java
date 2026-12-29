@@ -13,13 +13,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.eclipse.capella.model.transverse.services.CommonCreationService;
 import org.eclipse.capella.sysmlv2.bridge.mappings.ArcadiaNames;
 import org.eclipse.capella.sysmlv2.bridge.mappings.FeatureMappingCatalog;
 import org.eclipse.capella.sysmlv2.bridge.mappings.MapperUtils;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.syson.sysml.ActionUsage;
-import org.eclipse.syson.sysml.Element;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.ElementMapper;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.FeatureMapping;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.TransformationContext;
@@ -31,8 +29,6 @@ import org.polarsys.capella.core.data.ctx.SystemFunction;
  * @author Raphaël Pagé
  */
 public final class SystemFunctionMapper extends ElementMapper<SystemFunction, ActionUsage> {
-
-    private static final CommonCreationService COMMON_CREATION_SERVICE = new CommonCreationService();
 
     public SystemFunctionMapper() {
         super(SystemFunction.class, ArcadiaNames.FUNCTION);
@@ -60,11 +56,7 @@ public final class SystemFunctionMapper extends ElementMapper<SystemFunction, Ac
             return context.modelStructure().systemAnalysis().rootFunction();
         }
 
-        var targetParent = MapperUtils.functionParent(source)
-                .map(parent -> MapperUtils.require(context.traceability(), parent, Element.class))
-                .orElseGet(() -> context.modelStructure().systemAnalysis().rootFunction());
-
-        return COMMON_CREATION_SERVICE.createFunction(targetParent);
+        return MapperUtils.createFunction(source, context.modelStructure().systemAnalysis().rootFunction(), context.traceability());
     }
 
     @Override

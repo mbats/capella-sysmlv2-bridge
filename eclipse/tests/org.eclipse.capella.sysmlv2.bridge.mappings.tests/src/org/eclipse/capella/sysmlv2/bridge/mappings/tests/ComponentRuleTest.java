@@ -82,6 +82,7 @@ class ComponentRuleTest {
 
     // Logical Architecture
     private static final LogicalComponent LOGICAL_SYSTEM = logical("Control \"system\" l'été ");
+    private static final LogicalComponent SECOND_SYSTEM = logical("Second System");
     private static final LogicalComponent CONTROLLER = logical("Controller");
     private static final LogicalComponent WATCHDOG = logical("Watchdog");
     private static final LogicalComponent PACKAGED = logical("Packaged");
@@ -288,6 +289,13 @@ class ComponentRuleTest {
     }
 
     @Test
+    @Rule("PKG-05")
+    void componentsBesideTheRootAreKept() {
+        assertEquals("Second System", part(SECOND_SYSTEM).getDeclaredName());
+        assertSame(part(LOGICAL_SYSTEM).getOwner(), part(SECOND_SYSTEM).getOwner());
+    }
+
+    @Test
     @Rule("PKG-12")
     void interfacePackagesOwnedByAComponentAreNotTranslated() {
         assertFalse(generated(Package.class).anyMatch(pkg -> "Local Interfaces".equals(pkg.getDeclaredName())));
@@ -412,7 +420,7 @@ class ComponentRuleTest {
 
         var components = LaFactory.eINSTANCE.createLogicalComponentPkg();
         architecture.setOwnedLogicalComponentPkg(components);
-        components.getOwnedLogicalComponents().add(LOGICAL_SYSTEM);
+        components.getOwnedLogicalComponents().addAll(List.of(LOGICAL_SYSTEM, SECOND_SYSTEM));
         LOGICAL_SYSTEM.getOwnedLogicalComponents().addAll(List.of(CONTROLLER, SENSOR, HOMONYM, WHEEL, ABSTRACT_HOST, SPECIFIC_HOST));
         CONTROLLER.getOwnedLogicalComponents().add(WATCHDOG);
         WATCHDOG.setDescription("Checks the controller");

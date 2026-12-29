@@ -18,10 +18,12 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import org.eclipse.capella.model.transverse.services.CommonCreationService;
 import org.eclipse.capella.model.transverse.services.CommonMoveService;
 import org.eclipse.capella.model.transverse.services.CommonUpdateService;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.syson.sysml.ActionUsage;
+import org.eclipse.syson.sysml.Element;
 import org.eclipse.syson.sysml.Package;
 import org.eclipse.syson.sysml.PartUsage;
 import org.eclipse.syson.sysml.Usage;
@@ -45,6 +47,8 @@ public class MapperUtils {
     private static final CommonUpdateService COMMON_UPDATE_SERVICE = new CommonUpdateService();
 
     private static final CommonMoveService COMMON_MOVE_SERVICE = new CommonMoveService();
+
+    private static final CommonCreationService COMMON_CREATION_SERVICE = new CommonCreationService();
 
     private MapperUtils() {
         // utility class
@@ -148,7 +152,7 @@ public class MapperUtils {
 
     /** Returns the elements to create before a component: the component and the package that contain it. */
     public static List<EObject> componentDependencies(Component source, Class<? extends Component> type) {
-        return Stream.concat(creationParent(source, type).stream(), nestedPackage(source).stream()).toList();
+        return Stream.concat(creationParent(source, type).stream(), targetPackage(source).stream()).toList();
     }
 
     /**
@@ -164,27 +168,52 @@ public class MapperUtils {
      */
     @Rule("PKG-05")
     public static PartUsage moveToPackage(Component source, PartUsage target, Traceability traceability) {
-        nestedPackage(source).ifPresent(pkg -> {
-            var status = COMMON_MOVE_SERVICE.moveSemanticElement(target, require(traceability, pkg, Package.class));
-            if (!status.isSuccess()) {
-                throw new IllegalStateException("Unable to move the component to its package: " + status.message());
-            }
-        });
+        targetPackage(source).ifPresent(pkg -> move(target, require(traceability, pkg, Package.class)));
         return target;
     }
 
-    private static Optional<ComponentPkg> nestedPackage(Component source) {
+    private static void move(Element target, Package pkg) {
+        var status = COMMON_MOVE_SERVICE.moveSemanticElement(target, pkg);
+        if (!status.isSuccess()) {
+            throw new IllegalStateException("Unable to move the element to its package: " + status.message());
+        }
+    }
+
+    /** Returns the package to which the component must be moved. In the package of the architecture, it is only needed for the components beside the root. */
+    private static Optional<ComponentPkg> targetPackage(Component source) {
         return Optional.ofNullable(source.eContainer())
                 .filter(ComponentPkg.class::isInstance)
                 .map(ComponentPkg.class::cast)
-                .filter(pkg -> pkg.eContainer() != null && !isArchitecturePackage(pkg));
+                .filter(pkg -> pkg.eContainer() instanceof ComponentArchitecture && !source.isActor() && !isArchitectureRootComponent(source)
+                        || pkg.eContainer() != null && !isArchitecturePackage(pkg));
     }
 
-    /** Returns the function or the package that contains the function, empty when it is directly in the package of the architecture. */
+    /**
+     * Creates a function in the function or in the package that contains it.
+     *
+     * @param source
+     *            Capella function, which is not the root of its architecture
+     * @param rootFunction
+     *            root function of the perspective, used when the function has no container
+     * @param traceability
+     *            source-to-target correspondences
+     * @return the created function
+     */
+    @Rule("PKG-01")
+    public static ActionUsage createFunction(AbstractFunction source, ActionUsage rootFunction, Traceability traceability) {
+        var parent = functionParent(source).map(container -> require(traceability, container, Element.class)).orElse(rootFunction);
+        var target = COMMON_CREATION_SERVICE.createFunction(parent);
+        // Capella for SysON creates in the root function the functions that are asked for in the Functions package.
+        if (parent instanceof Package pkg && target.getOwner() != pkg) {
+            move(target, pkg);
+        }
+        return target;
+    }
+
+    /** Returns the function or the package that contains the function. */
     public static Optional<EObject> functionParent(AbstractFunction source) {
         return Optional.ofNullable(source.eContainer())
-                .filter(parent -> parent instanceof AbstractFunction
-                        || parent instanceof FunctionPkg pkg && pkg.eContainer() != null && !isArchitecturePackage(pkg));
+                .filter(parent -> parent instanceof AbstractFunction || parent instanceof FunctionPkg pkg && pkg.eContainer() != null);
     }
 
     /** Returns whether the package is the one owned by an architecture. */
@@ -193,7 +222,7 @@ public class MapperUtils {
     }
 
     /**
-     * Returns whether the component is the non-actor root of an architecture.
+     * Returns whether the component is the root of an architecture: the first non-actor component of its package.
      *
      * @param source
      *            component to inspect
@@ -202,11 +231,13 @@ public class MapperUtils {
     public static boolean isArchitectureRootComponent(Component source) {
         var packageContainer = source.eContainer();
         return !source.isActor() && packageContainer instanceof ComponentPkg componentPkg
-                && componentPkg.eContainer() instanceof ComponentArchitecture;
+                && componentPkg.eContainer() instanceof ComponentArchitecture
+                && isFirst(source, componentPkg.eContents().stream()
+                        .filter(element -> element instanceof Component component && !component.isActor()));
     }
 
     /**
-     * Returns whether the function is the root of an architecture.
+     * Returns whether the function is the root of an architecture: the first function of its package.
      *
      * @param source
      *            function to inspect
@@ -215,7 +246,11 @@ public class MapperUtils {
     public static boolean isArchitectureRootFunction(AbstractFunction source) {
         var packageContainer = source.eContainer();
         return packageContainer instanceof FunctionPkg functionPkg
-                && functionPkg.eContainer() instanceof BlockArchitecture;
+                && functionPkg.eContainer() instanceof BlockArchitecture
+                && isFirst(source, functionPkg.eContents().stream().filter(AbstractFunction.class::isInstance));
     }
 
+    private static boolean isFirst(EObject source, Stream<EObject> elements) {
+        return elements.findFirst().filter(first -> first == source).isPresent();
+    }
 }

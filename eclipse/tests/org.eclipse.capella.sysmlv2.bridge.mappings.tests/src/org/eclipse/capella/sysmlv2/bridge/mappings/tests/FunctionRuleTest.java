@@ -57,6 +57,7 @@ class FunctionRuleTest {
     private static final PhysicalFunction PHYSICAL_FUNCTION = named(PaFactory.eINSTANCE.createPhysicalFunction(), "Packaged");
 
     private static final LogicalFunction ROOT = logical("Root Logical Function");
+    private static final LogicalFunction SECOND_ROOT = logical("Second Root");
     private static final LogicalFunction LOG = logical("Log Data");
     private static final LogicalFunction FORMAT = logical("Format Data");
     private static final LogicalFunction STORE = logical("Store");
@@ -65,6 +66,7 @@ class FunctionRuleTest {
     private static final LogicalFunctionPkg UTILITIES = logicalPackage("Utilities");
     private static final LogicalFunctionPkg ARCHIVE = logicalPackage("Archive");
     private static final LogicalFunctionPkg POWER = logicalPackage("Power Management");
+    private static final FunctionalExchange ROOT_EXCHANGE = FaFactory.eINSTANCE.createFunctionalExchange();
     private static final FunctionalExchange EXCHANGE = FaFactory.eINSTANCE.createFunctionalExchange();
 
     private static TransformationResult result;
@@ -117,6 +119,15 @@ class FunctionRuleTest {
         assertEquals(List.of(target(SYSTEM_FUNCTION)), new CommonQueryService().getRealized((ActionUsage) target(LOG)));
     }
 
+    @Test
+    @Rule("PKG-01")
+    void functionsBesideTheRootAreKept() {
+        assertEquals("Root Logical Function", target(ROOT).getDeclaredName());
+        assertEquals("Second Root", target(SECOND_ROOT).getDeclaredName());
+        assertSame(target(FUNCTIONS), target(SECOND_ROOT).getOwner());
+        assertSame(target(FUNCTIONS), target(ROOT_EXCHANGE).getOwner());
+    }
+
     private static void assertPackage(String name, Element owner, EObject source) {
         assertTrue(target(source) instanceof Package, name);
         assertEquals(name, target(source).getDeclaredName());
@@ -152,7 +163,7 @@ class FunctionRuleTest {
     private static EObject logicalArchitecture() {
         var architecture = LaFactory.eINSTANCE.createLogicalArchitecture();
         architecture.setOwnedFunctionPkg(FUNCTIONS);
-        FUNCTIONS.getOwnedLogicalFunctions().add(ROOT);
+        FUNCTIONS.getOwnedLogicalFunctions().addAll(List.of(ROOT, SECOND_ROOT));
         FUNCTIONS.getOwnedLogicalFunctionPkgs().add(POWER);
         POWER.getOwnedLogicalFunctions().add(MANAGE);
         ROOT.getOwnedLogicalFunctionPkgs().add(UTILITIES);
@@ -169,6 +180,12 @@ class FunctionRuleTest {
         EXCHANGE.setSource(output);
         EXCHANGE.setTarget(input);
         ROOT.getOwnedFunctionalExchanges().add(EXCHANGE);
+        var rootInput = FaFactory.eINSTANCE.createFunctionInputPort("Root In");
+        SECOND_ROOT.getInputs().add(rootInput);
+        ROOT_EXCHANGE.setName("Root Data");
+        ROOT_EXCHANGE.setSource(output);
+        ROOT_EXCHANGE.setTarget(rootInput);
+        ROOT.getOwnedFunctionalExchanges().add(ROOT_EXCHANGE);
 
         var realization = FaFactory.eINSTANCE.createFunctionRealization();
         realization.setSourceElement(LOG);

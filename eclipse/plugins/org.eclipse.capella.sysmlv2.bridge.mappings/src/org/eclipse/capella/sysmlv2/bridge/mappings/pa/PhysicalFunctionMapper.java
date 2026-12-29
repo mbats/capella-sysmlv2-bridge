@@ -13,13 +13,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.eclipse.capella.model.transverse.services.CommonCreationService;
 import org.eclipse.capella.sysmlv2.bridge.mappings.ArcadiaNames;
 import org.eclipse.capella.sysmlv2.bridge.mappings.FeatureMappingCatalog;
 import org.eclipse.capella.sysmlv2.bridge.mappings.MapperUtils;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.syson.sysml.ActionUsage;
-import org.eclipse.syson.sysml.Element;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.ElementMapper;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.FeatureMapping;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.TransformationContext;
@@ -31,8 +29,6 @@ import org.polarsys.capella.core.data.pa.PhysicalFunction;
  * @author Raphaël Pagé
  */
 public final class PhysicalFunctionMapper extends ElementMapper<PhysicalFunction, ActionUsage> {
-
-    private static final CommonCreationService COMMON_CREATION_SERVICE = new CommonCreationService();
 
     public PhysicalFunctionMapper() {
         super(PhysicalFunction.class, ArcadiaNames.FUNCTION);
@@ -65,11 +61,7 @@ public final class PhysicalFunctionMapper extends ElementMapper<PhysicalFunction
             return context.modelStructure().physicalArchitecture().rootFunction();
         }
 
-        var targetParent = MapperUtils.functionParent(source)
-                .map(parent -> MapperUtils.require(context.traceability(), parent, Element.class))
-                .orElseGet(() -> context.modelStructure().physicalArchitecture().rootFunction());
-
-        return COMMON_CREATION_SERVICE.createFunction(targetParent);
+        return MapperUtils.createFunction(source, context.modelStructure().physicalArchitecture().rootFunction(), context.traceability());
     }
 
     /**
