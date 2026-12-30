@@ -187,6 +187,34 @@ public final class UniqueNames {
     }
 
     /**
+     * Names a port that does not exist in Capella: "CP 1", "CP 2"... The service of Capella for SysON also gives a name,
+     * but the other elements do not have their final name yet.
+     *
+     * @param owner
+     *            Capella owner of the port
+     * @param port
+     *            generated port
+     * @param prefix
+     *            prefix of the names that Capella gives to this kind of port
+     * @param context
+     *            transformation context
+     */
+    public static void nameGeneratedPort(NamedElement owner, Element port, String prefix, TransformationContext context) {
+        var capellaNames = owner.eContents().stream()
+                .filter(NamedElement.class::isInstance)
+                .map(element -> ((NamedElement) element).getName());
+        var generatedNames = port.getOwner().getOwnedElement().stream()
+                .filter(element -> element != port && context.traceability().lookupSource(element).isEmpty())
+                .map(Element::getDeclaredName);
+        var names = Stream.concat(capellaNames, generatedNames).collect(Collectors.toSet());
+        port.setDeclaredName(IntStream.iterate(1, index -> index + 1)
+                .mapToObj(index -> prefix + " " + index)
+                .filter(name -> !names.contains(name))
+                .findFirst()
+                .orElseThrow());
+    }
+
+    /**
      * Makes the names of a list unique.
      *
      * @param names

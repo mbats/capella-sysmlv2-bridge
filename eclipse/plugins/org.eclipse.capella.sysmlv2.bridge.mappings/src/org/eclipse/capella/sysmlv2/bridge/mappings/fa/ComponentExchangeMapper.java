@@ -20,7 +20,6 @@ import static org.eclipse.capella.model.transverse.services.CommonQueryService.P
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -34,6 +33,7 @@ import org.eclipse.capella.sysmlv2.bridge.mappings.FeatureMappingCatalog;
 import org.eclipse.capella.sysmlv2.bridge.mappings.MapperUtils;
 import org.eclipse.capella.sysmlv2.bridge.mappings.Rule;
 import org.eclipse.capella.sysmlv2.bridge.mappings.SysmlNames;
+import org.eclipse.capella.sysmlv2.bridge.mappings.UniqueNames;
 import org.eclipse.emf.ecore.EClass;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.syson.sysml.Feature;
@@ -133,23 +133,11 @@ public final class ComponentExchangeMapper extends ElementMapper<ComponentExchan
         return MapperUtils.require(context.traceability(), endpoint, PortUsage.class);
     }
 
-    /** The other ports do not have their final name yet: the name given by the service can be the one of a Capella port. */
-    @Rule("MIG-15")
+    @Rule({ "MIG-10", "MIG-15" })
     private static void nameGeneratedPort(EObject endpoint, Feature port, TransformationContext context) {
-        if (!(endpoint instanceof Component component)) {
-            return;
+        if (endpoint instanceof Component component) {
+            UniqueNames.nameGeneratedPort(component, port, "CP", context);
         }
-        var names = new HashSet<String>();
-        component.getContainedComponentPorts().forEach(existing -> names.add(existing.getName()));
-        port.getOwner().getOwnedElement().stream()
-                .filter(PortUsage.class::isInstance)
-                .filter(other -> other != port && !context.traceability().containsTarget(other))
-                .forEach(other -> names.add(other.getDeclaredName()));
-        var index = 1;
-        while (names.contains("CP " + index)) {
-            index++;
-        }
-        port.setDeclaredName("CP " + index);
     }
 
     /** Capella saves an exchange that leaves an input port or enters an output port, but the service refuses it: hide the directions from it. */
