@@ -47,7 +47,7 @@ public final class ModelTransformationUtils {
      *             if the Arcadia library cannot be loaded
      */
     public static ModelTransformation transform(EObject root, String modelName) {
-        return transform(root, modelName, false);
+        return transform(root, modelName, null, false);
     }
 
     /**
@@ -57,16 +57,18 @@ public final class ModelTransformationUtils {
      *            Capella model root
      * @param modelName
      *            name used for the generated model
+     * @param shortName
+     *            short name of the generated model, or {@code null} when it has none
      * @param keepNames
      *            whether the Capella names are kept even when they are not unique
      * @return the transformation result and its reporting metadata
      * @throws TransformationCommandException
      *             if the Arcadia library cannot be loaded
      */
-    public static ModelTransformation transform(EObject root, String modelName, boolean keepNames) {
+    public static ModelTransformation transform(EObject root, String modelName, String shortName, boolean keepNames) {
         LOGGER.info("Starting loading Arcadia default resources ...");
         var sources = EObjectUtils.allContents(root);
-        var targetModel = loadCapellaForSysonResourceSet(modelName);
+        var targetModel = loadCapellaForSysonResourceSet(modelName, shortName);
         LOGGER.info("Done !");
         var mappers = CapellaMapperCatalog.createMappers();
         var engine = new TransformationEngine(new MapperRegistry(mappers), targetModel.getResourceSet(), keepNames);
@@ -80,9 +82,9 @@ public final class ModelTransformationUtils {
         return new ModelTransformation(modelName, sources, targetModel, mappers, result);
     }
 
-    private static CapellaForSysonResourceSet loadCapellaForSysonResourceSet(String modelName) {
+    private static CapellaForSysonResourceSet loadCapellaForSysonResourceSet(String modelName, String shortName) {
         try {
-            return new CapellaForSysonResourceSet(modelName);
+            return new CapellaForSysonResourceSet(modelName, shortName);
         } catch (RuntimeException exception) {
             throw new TransformationCommandException(
                     ARCADIA_LIBRARY_LOADING_FAILURE,

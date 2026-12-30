@@ -1,5 +1,4 @@
 occurrence def 'MappingTest-05-Component' {
-	private doc /* Version 0.1.0 */
 	metadata ArcadiaPackage {
 		engineeringPerspective = ArcadiaEngineeringPerspective::SystemEngineering;
 	}

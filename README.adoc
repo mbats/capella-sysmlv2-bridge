@@ -113,11 +113,11 @@ Use `capella2sysmlv2c.exe` from a terminal so that command output remains visibl
 
 == Command Line
 
-The command takes two positional arguments and an option:
+The command takes two positional arguments and two options:
 
 [source,text]
 ----
-capella2sysmlv2 [--keep-names] INPUT_ZIP OUTPUT_DIRECTORY
+capella2sysmlv2 [--keep-names] [--short-name NAME] INPUT_ZIP OUTPUT_DIRECTORY
 ----
 
 `INPUT_ZIP`::
@@ -131,6 +131,9 @@ The directory is created automatically when necessary.
 Keep the Capella names, even when they are not unique.
 By default, when several elements of the same owner have the same name, which SysML v2 does not accept, the first one keeps its name and the next ones are renamed `Name (2)`, `Name (3)`... Use this option when code, documents or checks are generated from the names. The generated model then has name conflicts.
 In both cases, `transformation-instance-report.md` lists the elements concerned.
+
+`--short-name NAME`::
+Short name of the generated model. By default, it has none, because a Capella project has no short name.
 
 [cols="1,3",options="header"]
 |===

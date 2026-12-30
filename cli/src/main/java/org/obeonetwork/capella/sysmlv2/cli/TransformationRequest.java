@@ -22,13 +22,15 @@ import java.util.Objects;
  *            archive of the Capella project
  * @param outputDirectory
  *            directory of the generated files
+ * @param shortName
+ *            short name of the generated model, or {@code null} when it has none
  * @param keepNames
  *            whether the Capella names are kept even when they are not unique
  */
-public record TransformationRequest(Path inputZip, Path outputDirectory, boolean keepNames) {
+public record TransformationRequest(Path inputZip, Path outputDirectory, String shortName, boolean keepNames) {
 
     public TransformationRequest(Path inputZip, Path outputDirectory) {
-        this(inputZip, outputDirectory, false);
+        this(inputZip, outputDirectory, null, false);
     }
 
     public TransformationRequest {
