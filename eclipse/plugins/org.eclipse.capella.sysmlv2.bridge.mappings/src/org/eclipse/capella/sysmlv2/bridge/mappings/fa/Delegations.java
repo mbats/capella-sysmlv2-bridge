@@ -41,7 +41,7 @@ final class Delegations {
     }
 
     /** Creates the binding in the closest component, or in the Structure package, that contains the two ports. */
-    @Rule("CE-08")
+    @Rule({ "CE-08", "MIG-11" })
     static BindingConnectorAsUsage create(ComponentExchange source, Feature from, Feature to, TransformationContext context) {
         var owner = QUERY_SERVICE.findClosestCommonAncestor(from, to,
                 element -> QUERY_SERVICE.isComponent(element) || QUERY_SERVICE.isStructurePackage(element))

@@ -83,6 +83,7 @@ class FunctionRuleTest {
     private static final List<FunctionPort> PORTS = List.of(FaFactory.eINSTANCE.createFunctionOutputPort("Out"),
             FaFactory.eINSTANCE.createFunctionOutputPort("Out"), FaFactory.eINSTANCE.createFunctionInputPort("Out"));
     private static final FunctionalExchange EXCHANGE = FaFactory.eINSTANCE.createFunctionalExchange();
+    private static final FunctionalExchange MISPLACED_EXCHANGE = FaFactory.eINSTANCE.createFunctionalExchange();
 
     private static TransformationResult result;
 
@@ -134,6 +135,13 @@ class FunctionRuleTest {
         assertTrue(target(EXCHANGE) instanceof FlowUsage);
         assertSame(target(ROOT), target(EXCHANGE).getOwner());
         assertEquals(List.of(target(SYSTEM_FUNCTION)), QUERY.getRealized((ActionUsage) target(LOG)));
+    }
+
+    @Test
+    @Rule("MIG-11")
+    void exchangesAreInTheCommonAncestorOfTheirEnds() {
+        assertTrue(target(MISPLACED_EXCHANGE) instanceof FlowUsage);
+        assertSame(target(ROOT), target(MISPLACED_EXCHANGE).getOwner());
     }
 
     @Test
@@ -229,6 +237,14 @@ class FunctionRuleTest {
         EXCHANGE.setSource(output);
         EXCHANGE.setTarget(input);
         ROOT.getOwnedFunctionalExchanges().add(EXCHANGE);
+        var misplacedOutput = FaFactory.eINSTANCE.createFunctionOutputPort("Misplaced Out");
+        var misplacedInput = FaFactory.eINSTANCE.createFunctionInputPort("Misplaced In");
+        FORMAT.getOutputs().add(misplacedOutput);
+        STORE.getInputs().add(misplacedInput);
+        MISPLACED_EXCHANGE.setName("Misplaced");
+        MISPLACED_EXCHANGE.setSource(misplacedOutput);
+        MISPLACED_EXCHANGE.setTarget(misplacedInput);
+        LOG.getOwnedFunctionalExchanges().add(MISPLACED_EXCHANGE);
         ROOT.getOwnedFunctionalChains().addAll(List.of(EMPTY_CHAIN, FUNCTION_CHAIN));
         for (var function : List.of(LOG, STORE, LOG)) {
             var involvement = FaFactory.eINSTANCE.createFunctionalChainInvolvementFunction();

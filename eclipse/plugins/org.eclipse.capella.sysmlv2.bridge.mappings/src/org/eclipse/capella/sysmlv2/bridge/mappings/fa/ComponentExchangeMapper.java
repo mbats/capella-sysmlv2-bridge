@@ -103,6 +103,8 @@ public final class ComponentExchangeMapper extends ElementMapper<ComponentExchan
         return Optional.ofNullable(end).filter(Part.class::isInstance).map(Part.class::cast);
     }
 
+    /** The service writes the exchange in the closest common ancestor of its ends, whatever its Capella owner. */
+    @Rule("MIG-11")
     @Override
     protected Usage createTarget(ComponentExchange source, TransformationContext context) {
         var endpoints = getCreationDependencies(source);

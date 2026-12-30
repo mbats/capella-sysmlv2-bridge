@@ -68,7 +68,19 @@ class ComponentExchangeRuleTest {
     }
 
     @Test
-    @Rule("CE-08")
+    @Rule("MIG-11")
+    void exchangesAreInTheCommonAncestorOfTheirEnds() {
+        var fixture = componentExchange(Perspective.LOGICAL);
+        var owner = (LogicalComponent) fixture.exchange().getSourcePort().eContainer();
+        owner.getOwnedComponentExchanges().add(fixture.exchange());
+        var result = transform(fixture);
+
+        assertSame(target(fixture.root(), result), target(fixture.exchange(), result).getOwner());
+        assertTrue(result.diagnostics().isEmpty(), result.diagnostics().toString());
+    }
+
+    @Test
+    @Rule({ "CE-08", "MIG-11" })
     void delegationsBetweenComponentsThatAreNotNestedAreInTheirCommonAncestor() {
         var fixture = delegation();
         var owner = (LogicalComponent) fixture.exchange().getSourcePort().eContainer();

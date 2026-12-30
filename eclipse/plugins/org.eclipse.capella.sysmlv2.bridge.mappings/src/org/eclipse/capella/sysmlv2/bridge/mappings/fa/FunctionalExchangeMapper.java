@@ -85,6 +85,8 @@ public final class FunctionalExchangeMapper extends ElementMapper<FunctionalExch
                 .orElseThrow(() -> new IllegalArgumentException("Missing or unsupported functional exchange endpoint"));
     }
 
+    /** The service writes the exchange in the closest common ancestor of its ends, whatever its Capella owner. */
+    @Rule("MIG-11")
     @Override
     protected FlowUsage createTarget(FunctionalExchange source, TransformationContext context) {
         var endpoints = getCreationDependencies(source);
