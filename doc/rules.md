@@ -10,6 +10,8 @@ This is the list of the rules that the bridge must follow. To find a rule, searc
 
 `RuleRegistryIT` checks that this table matches the code. See [Testing the Migration Rules](migration-tests.adoc) to add or implement a rule.
 
+The choices that still have to be confirmed are listed in [To validate](to-validate.md).
+
 ## Waiting for SysON
 
 These rules depend on a SysON issue. Check them again when the issue is closed.
