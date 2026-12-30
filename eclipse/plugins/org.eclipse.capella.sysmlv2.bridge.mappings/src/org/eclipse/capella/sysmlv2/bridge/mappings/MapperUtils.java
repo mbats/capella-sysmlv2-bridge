@@ -91,11 +91,13 @@ public class MapperUtils {
     }
 
     /** A perform without name takes the name of its function: the next functions with the same name need another one. */
-    @Rule("MIG-94")
+    @Rule({ "MIG-53", "MIG-94" })
     private static void renameLastPerform(Component source, Usage target, List<AbstractFunction> performedFunctions, TransformationContext context) {
-        var names = performedFunctions.stream().map(UniqueNames::of).toList();
+        var names = performedFunctions.stream().map(function -> UniqueNames.of(function, context)).toList();
         var name = UniqueNames.of(names).getLast();
-        if (!Objects.equals(name, names.getLast())) {
+        if (!Objects.equals(name, names.getLast()) && context.keepNames()) {
+            context.diagnostics().addWarning(source, "Name conflict: several allocated functions are named '" + names.getLast() + "'");
+        } else if (!Objects.equals(name, names.getLast())) {
             target.getOwnedElement().stream()
                     .filter(PerformActionUsage.class::isInstance)
                     .reduce((first, second) -> second)

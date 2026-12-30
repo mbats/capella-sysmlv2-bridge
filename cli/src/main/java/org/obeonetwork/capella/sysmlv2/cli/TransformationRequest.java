@@ -15,7 +15,21 @@ package org.obeonetwork.capella.sysmlv2.cli;
 import java.nio.file.Path;
 import java.util.Objects;
 
-public record TransformationRequest(Path inputZip, Path outputDirectory) {
+/**
+ * Describes a transformation.
+ *
+ * @param inputZip
+ *            archive of the Capella project
+ * @param outputDirectory
+ *            directory of the generated files
+ * @param keepNames
+ *            whether the Capella names are kept even when they are not unique
+ */
+public record TransformationRequest(Path inputZip, Path outputDirectory, boolean keepNames) {
+
+    public TransformationRequest(Path inputZip, Path outputDirectory) {
+        this(inputZip, outputDirectory, false);
+    }
 
     public TransformationRequest {
         Objects.requireNonNull(inputZip, "inputZip must not be null");

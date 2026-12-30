@@ -72,7 +72,7 @@ public final class PackageMapper<S extends Structure> extends ElementMapper<S, P
     /** The packages of the default structure keep their name. */
     private static void mapName(Structure source, TransformationContext context) {
         if (!MapperUtils.isArchitecturePackage(source)) {
-            MapperUtils.require(context.traceability(), source, Package.class).setDeclaredName(source.getName());
+            UniqueNames.map(source, context);
         }
     }
 

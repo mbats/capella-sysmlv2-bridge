@@ -28,6 +28,8 @@ import org.eclipse.emf.ecore.EObject;
 public final class Traceability {
     private final IdentityHashMap<EObject, EObject> mappings = new IdentityHashMap<>();
 
+    private final IdentityHashMap<EObject, EObject> sources = new IdentityHashMap<>();
+
     private final Set<EObject> excluded = Collections.newSetFromMap(new IdentityHashMap<>());
 
     private final Set<EObject> skipped = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -65,6 +67,7 @@ public final class Traceability {
         if (previous != null && previous != target) {
             throw new IllegalStateException("A target is already registered for source " + source);
         }
+        sources.putIfAbsent(target, source);
         excluded.remove(source);
         skipped.remove(source);
     }
@@ -77,7 +80,10 @@ public final class Traceability {
      */
     public void unregister(EObject source) {
         Objects.requireNonNull(source);
-        mappings.remove(source);
+        var target = mappings.remove(source);
+        if (target != null && sources.get(target) == source) {
+            sources.remove(target);
+        }
         mappedWithoutTarget.remove(source);
         excluded.add(source);
         skipped.remove(source);
@@ -109,6 +115,18 @@ public final class Traceability {
     public Optional<EObject> lookupTarget(EObject source) {
         Objects.requireNonNull(source);
         return Optional.ofNullable(mappings.get(source));
+    }
+
+    /**
+     * Looks up the source of a target. When several sources have the same target, the first one is returned.
+     *
+     * @param target
+     *            transformed target
+     * @return the source element, when one exists
+     */
+    public Optional<EObject> lookupSource(EObject target) {
+        Objects.requireNonNull(target);
+        return Optional.ofNullable(sources.get(target));
     }
 
     /**

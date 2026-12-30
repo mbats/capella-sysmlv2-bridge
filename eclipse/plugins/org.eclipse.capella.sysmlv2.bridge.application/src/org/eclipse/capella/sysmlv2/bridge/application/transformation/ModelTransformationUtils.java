@@ -36,7 +36,7 @@ public final class ModelTransformationUtils {
     }
 
     /**
-     * Transforms a Capella model root into a SysML v2 model.
+     * Transforms a Capella model root into a SysML v2 model, where the elements whose name is not unique are renamed.
      *
      * @param root
      *            Capella model root
@@ -47,12 +47,29 @@ public final class ModelTransformationUtils {
      *             if the Arcadia library cannot be loaded
      */
     public static ModelTransformation transform(EObject root, String modelName) {
+        return transform(root, modelName, false);
+    }
+
+    /**
+     * Transforms a Capella model root into a SysML v2 model.
+     *
+     * @param root
+     *            Capella model root
+     * @param modelName
+     *            name used for the generated model
+     * @param keepNames
+     *            whether the Capella names are kept even when they are not unique
+     * @return the transformation result and its reporting metadata
+     * @throws TransformationCommandException
+     *             if the Arcadia library cannot be loaded
+     */
+    public static ModelTransformation transform(EObject root, String modelName, boolean keepNames) {
         LOGGER.info("Starting loading Arcadia default resources ...");
         var sources = EObjectUtils.allContents(root);
         var targetModel = loadCapellaForSysonResourceSet(modelName);
         LOGGER.info("Done !");
         var mappers = CapellaMapperCatalog.createMappers();
-        var engine = new TransformationEngine(new MapperRegistry(mappers), targetModel.getResourceSet());
+        var engine = new TransformationEngine(new MapperRegistry(mappers), targetModel.getResourceSet(), keepNames);
         var result = engine.transform(root, targetModel.getDefaultStructure());
         result.diagnostics().stream()
                 .filter(diagnostic -> diagnostic.severity() == DiagnosticSeverity.WARNING)

@@ -19,7 +19,6 @@ import static org.eclipse.capella.model.transverse.services.CommonQueryService.A
 import static org.eclipse.capella.model.transverse.services.CommonQueryService.PATH_SEPARATOR;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -84,7 +83,7 @@ public final class FeatureMappingCatalog {
     @Rule({ "ELEM-02", "MIG-1" })
     public static <S extends NamedElement> List<FeatureMapping<S>> getArcadiaElementMappings() {
         var name = new FeatureMapping<S>(ModellingcorePackage.Literals.ABSTRACT_NAMED_ELEMENT__NAME, SysmlNames.DECLARED_NAME,
-                FeatureMappingCatalog::mapName);
+                UniqueNames::map);
         return Stream.concat(Stream.of(name), FeatureMappingCatalog.<S> getArcadiaElementMetadataMappings().stream()).toList();
     }
 
@@ -102,15 +101,6 @@ public final class FeatureMappingCatalog {
                 new FeatureMapping<>(CapellacorePackage.Literals.CAPELLA_ELEMENT__STATUS, ArcadiaNames.STATUS, ProgressStatuses::map),
                 new FeatureMapping<>(ModellingcorePackage.Literals.MODEL_ELEMENT__ID, SysmlNames.ALIAS_ID,
                         (source, context) -> MapperUtils.require(context.traceability(), source, Element.class).getAliasIds().add(source.getId())));
-    }
-
-    @Rule("MIG-4")
-    private static void mapName(NamedElement source, TransformationContext context) {
-        var name = UniqueNames.of(source);
-        MapperUtils.require(context.traceability(), source, Element.class).setDeclaredName(name);
-        if (!Objects.equals(name, source.getName())) {
-            context.diagnostics().addWarning(source, "Name conflict (I_19): '" + source.getName() + "' is renamed '" + name + "'");
-        }
     }
 
     /** Writes nothing when there is no description, rather than an empty documentation. */

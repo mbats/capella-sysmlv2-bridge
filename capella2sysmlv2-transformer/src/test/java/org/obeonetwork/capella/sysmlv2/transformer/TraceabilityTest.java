@@ -58,6 +58,22 @@ class TraceabilityTest {
     }
 
     @Test
+    void looksUpTheFirstSourceOfATarget() {
+        var source = EcoreFactory.eINSTANCE.createEClass();
+        var other = EcoreFactory.eINSTANCE.createEClass();
+        var target = EcoreFactory.eINSTANCE.createEClass();
+        var traceability = new Traceability();
+        assertThat(traceability.lookupSource(target)).isEmpty();
+        traceability.register(source, target);
+        traceability.register(other, target);
+        assertThat(traceability.lookupSource(target)).containsSame(source);
+        traceability.unregister(other);
+        assertThat(traceability.lookupSource(target)).containsSame(source);
+        traceability.unregister(source);
+        assertThat(traceability.lookupSource(target)).isEmpty();
+    }
+
+    @Test
     void rejectsDifferentTargetForAlreadyRegisteredSource() {
         var source = TestEObjects.create("http://example.org/capella", "LogicalComponent");
         var firstTarget = TestEObjects.create("http://example.org/sysml", "PartUsage");

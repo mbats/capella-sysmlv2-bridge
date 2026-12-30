@@ -22,6 +22,7 @@ import java.util.List;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Transforms every case of the migration corpus with the packaged product.
@@ -58,6 +59,23 @@ class CorpusIT {
         var reference = Path.of("src/test/resources/reference-output", name + ".sysml");
         if (Files.exists(reference)) {
             compareText(reference, generated, output.resolve(name + ".sysml"));
+        }
+    }
+
+    /** Two exchanges and a port of this case have the name of another element. */
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void renamesTheHomonymsUnlessTheNamesAreKept(boolean keepNames) throws Exception {
+        var name = "12-component-exchange";
+        var output = Path.of(System.getProperty("runtime.test.output")).toAbsolutePath().resolve("names-" + keepNames);
+        Files.createDirectories(output);
+
+        var execution = ProductTestSupport.transform(CORPUS.resolve(name + "/input/" + name + ".zip"), output,
+                keepNames ? new String[] { "--keep-names" } : new String[0]);
+        assertEquals(0, execution.exitCode(), execution.output());
+        var generated = Files.readString(ProductTestSupport.generatedModel(output));
+        for (var renamed : List.of("declaredName=\"Video (2)\"", "declaredName=\"Core (2)\"")) {
+            assertEquals(!keepNames, generated.contains(renamed), renamed);
         }
     }
 

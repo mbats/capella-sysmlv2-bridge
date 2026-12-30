@@ -93,7 +93,7 @@ class FunctionRuleTest {
                 .flatMap(architecture -> EObjectUtils.allContents(architecture).stream())
                 .toList();
         result = engine.transformAll(sources, model.getDefaultStructure());
-        assertEquals(Set.of(EMPTY_CHAIN, CAPABILITY_CHAIN, FUNCTION_CHAIN, HOMONYMS.get(1), PORTS.get(1)),
+        assertEquals(Set.of(EMPTY_CHAIN, CAPABILITY_CHAIN, FUNCTION_CHAIN, HOMONYMS.get(1), PORTS.get(0), PORTS.get(1)),
                 result.diagnostics().stream().map(diagnostic -> diagnostic.source()).collect(Collectors.toSet()));
     }
 
@@ -144,10 +144,10 @@ class FunctionRuleTest {
     }
 
     @Test
-    @Rule("MIG-4")
+    @Rule({ "MIG-4", "MIG-9" })
     void siblingHomonymsAreRenamed() {
         assertEquals(List.of("Same", "Same (3)", "Same (2)"), HOMONYMS.stream().map(source -> target(source).getDeclaredName()).toList());
-        assertEquals(List.of("Out", "Out (2)", "Out"), PORTS.stream().map(source -> target(source).getDeclaredName()).toList());
+        assertEquals(List.of("Out (2)", "Out (3)", "Out"), PORTS.stream().map(source -> target(source).getDeclaredName()).toList());
     }
 
     @Test

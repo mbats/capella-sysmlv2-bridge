@@ -60,6 +60,31 @@ class Capella2SysMLV2CommandTest {
     }
 
     @Test
+    void commandKeepsTheNamesOnRequest() {
+        var request = new AtomicReference<TransformationRequest>();
+        var command = new Capella2SysMLV2Command(value -> {
+            request.set(value);
+            return new TransformationSummary("", 0, 0, 0);
+        });
+
+        var exitCode = command.execute(new String[] { "--keep-names", "project.zip", "output" },
+                new PrintWriter(new StringWriter()), new PrintWriter(new StringWriter()));
+
+        assertThat(exitCode).isEqualTo(SUCCESS);
+        assertThat(request.get()).isEqualTo(new TransformationRequest(Path.of("project.zip"), Path.of("output"), true));
+    }
+
+    @Test
+    void commandRejectsUnknownOptions() {
+        var command = new Capella2SysMLV2Command(request -> {
+            throw new AssertionError("Transformation must not run");
+        });
+
+        assertThat(command.execute(new String[] { "--unknown", "output" },
+                new PrintWriter(new StringWriter()), new PrintWriter(new StringWriter()))).isEqualTo(COMMAND_LINE_USAGE_ERROR);
+    }
+
+    @Test
     void commandRejectsMissingArguments() {
         var error = new StringWriter();
         var command = new Capella2SysMLV2Command(request -> {
@@ -71,6 +96,6 @@ class Capella2SysMLV2CommandTest {
 
         assertThat(exitCode).isEqualTo(COMMAND_LINE_USAGE_ERROR);
         assertThat(error.toString())
-                .contains("Usage: capella2sysmlv2 INPUT_ZIP OUTPUT_DIRECTORY");
+                .contains("Usage: capella2sysmlv2 [--keep-names] INPUT_ZIP OUTPUT_DIRECTORY");
     }
 }

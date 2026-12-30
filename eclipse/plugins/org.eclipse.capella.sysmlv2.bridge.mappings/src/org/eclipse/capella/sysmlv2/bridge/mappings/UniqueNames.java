@@ -13,17 +13,32 @@
 package org.eclipse.capella.sysmlv2.bridge.mappings;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
+import org.eclipse.emf.ecore.EObject;
+import org.eclipse.syson.sysml.BindingConnectorAsUsage;
+import org.eclipse.syson.sysml.Element;
+import org.obeonetwork.capella.sysmlv2.transformer.transformation.TransformationContext;
 import org.polarsys.capella.core.data.capellacore.NamedElement;
+import org.polarsys.capella.core.data.capellacore.Structure;
 import org.polarsys.capella.core.data.cs.Component;
 import org.polarsys.capella.core.data.fa.AbstractFunction;
+import org.polarsys.capella.core.data.fa.ComponentExchange;
 import org.polarsys.capella.core.data.fa.FunctionPort;
+import org.polarsys.capella.core.data.fa.FunctionalChain;
+import org.polarsys.capella.core.data.fa.FunctionalExchange;
+import org.polarsys.capella.core.data.information.Port;
 
 /**
  * Computes the names of the elements whose Capella name is not unique, which SysML does not accept. The first element
  * keeps its name, the next ones are suffixed with " (2)", " (3)"... in the order of the model.
+ *
+ * The names are compared in the SysML owner, which can be different from the Capella one: an exchange is written in the
+ * common ancestor of its ports. So the names can only be computed when all the elements are created.
  */
 public final class UniqueNames {
 
@@ -32,25 +47,111 @@ public final class UniqueNames {
     }
 
     /**
-     * Returns the name of an element, made unique among its siblings when it is a function, a component or a function port.
+     * Writes the name of an element, made unique among its siblings, and reports the name conflicts.
      *
      * @param source
      *            Capella element
+     * @param context
+     *            transformation context
+     */
+    @Rule({ "MIG-4", "MIG-5", "MIG-9", "MIG-53" })
+    public static void map(NamedElement source, TransformationContext context) {
+        var name = source.getName();
+        var homonyms = homonyms(source, context);
+        var position = homonyms.indexOf(source);
+        var uniqueName = of(source, context);
+        MapperUtils.require(context.traceability(), source, Element.class).setDeclaredName(uniqueName);
+        if (position > 0) {
+            var isCapellaError = homonyms.subList(0, position).stream().anyMatch(homonym -> isCapellaError(homonym, source));
+            context.diagnostics().addWarning(source, (isCapellaError ? "Name conflict (I_19): '" : "Name conflict: '") + name
+                    + (context.keepNames() ? "' is kept" : "' is renamed '" + uniqueName + "'"));
+        }
+    }
+
+    /**
+     * Returns the name to write for an element, made unique among its siblings unless the Capella names are kept.
+     *
+     * @param source
+     *            Capella element
+     * @param context
+     *            transformation context
      * @return the name to write
      */
-    @Rule("MIG-4")
-    public static String of(NamedElement source) {
-        var name = source.getName();
-        if (name == null || name.isBlank() || source.eContainer() == null
-                || !(source instanceof AbstractFunction || source instanceof Component || source instanceof FunctionPort)) {
-            return name;
+    public static String of(NamedElement source, TransformationContext context) {
+        var homonyms = homonyms(source, context);
+        if (homonyms.size() < 2 || context.keepNames()) {
+            return source.getName();
         }
-        var siblings = source.eContainer().eContents().stream()
-                // An input port and an output port with the same name are another rule (MIG-9).
-                .filter(sibling -> sibling.eClass() == source.eClass())
-                .map(NamedElement.class::cast)
+        var otherNames = siblings(source, context).map(sibling -> name(sibling, context));
+        return of(Stream.concat(homonyms.stream().map(homonym -> source.getName()), otherNames).toList()).get(homonyms.indexOf(source));
+    }
+
+    /** Returns the element and its siblings with the same name, the one that keeps its name first. */
+    private static List<EObject> homonyms(NamedElement source, TransformationContext context) {
+        var name = source.getName();
+        if (name == null || name.isBlank()) {
+            return List.of(source);
+        }
+        return siblings(source, context)
+                .filter(sibling -> name.equals(name(sibling, context)))
+                .map(sibling -> context.traceability().lookupSource(sibling).orElse(sibling))
+                .sorted(Comparator.comparingInt(UniqueNames::rank).thenComparing(UniqueNames::position, UniqueNames::compare))
                 .toList();
-        return of(siblings.stream().map(NamedElement::getName).toList()).get(siblings.indexOf(source));
+    }
+
+    private static Stream<Element> siblings(NamedElement source, TransformationContext context) {
+        var target = MapperUtils.require(context.traceability(), source, Element.class);
+        return target.getOwner() == null ? Stream.of(target) : target.getOwner().getOwnedElement().stream();
+    }
+
+    /** The targets do not have their final name yet, except the ones that do not come from the Capella model. */
+    private static String name(Element target, TransformationContext context) {
+        if (target instanceof BindingConnectorAsUsage) {
+            return null;
+        }
+        return context.traceability().lookupSource(target)
+                .filter(source -> !(source instanceof Structure structure && MapperUtils.isArchitecturePackage(structure)))
+                .filter(NamedElement.class::isInstance)
+                .map(source -> ((NamedElement) source).getName())
+                .orElseGet(target::getDeclaredName);
+    }
+
+    /** The elements with the lowest rank keep their name. */
+    @Rule("MIG-9")
+    private static int rank(EObject element) {
+        return switch (element) {
+            case Element generated -> 0;
+            case Structure structure -> 0;
+            case Port port -> 2;
+            case FunctionalExchange exchange -> 3;
+            case ComponentExchange exchange -> 3;
+            case FunctionalChain chain -> 3;
+            default -> 1;
+        };
+    }
+
+    /** Returns the position of an element in each of its ancestors, from the root of the model. */
+    private static List<Integer> position(EObject element) {
+        var position = new ArrayList<Integer>();
+        for (var current = element; current.eContainer() != null; current = current.eContainer()) {
+            position.addFirst(current.eContainer().eContents().indexOf(current));
+        }
+        return position;
+    }
+
+    private static int compare(List<Integer> left, List<Integer> right) {
+        for (int index = 0; index < Math.min(left.size(), right.size()); index++) {
+            if (!Objects.equals(left.get(index), right.get(index))) {
+                return left.get(index) - right.get(index);
+            }
+        }
+        return left.size() - right.size();
+    }
+
+    /** Capella only reports the functions, components and function ports of the same kind. */
+    private static boolean isCapellaError(EObject left, NamedElement right) {
+        return left.eClass() == right.eClass() && left.eContainer() == right.eContainer()
+                && (right instanceof AbstractFunction || right instanceof Component || right instanceof FunctionPort);
     }
 
     /**

@@ -44,8 +44,10 @@ public final class TransformationEngine {
 
     private final ResourceSet resourceSet;
 
+    private final boolean keepNames;
+
     /**
-     * Creates a transformation engine.
+     * Creates a transformation engine that renames the elements whose name is not unique.
      *
      * @param mapperRegistry
      *            registry used to resolve source mappers
@@ -53,6 +55,21 @@ public final class TransformationEngine {
      *            resource set receiving the generated model
      */
     public TransformationEngine(MapperRegistry mapperRegistry, ResourceSet resourceSet) {
+        this(mapperRegistry, resourceSet, false);
+    }
+
+    /**
+     * Creates a transformation engine.
+     *
+     * @param mapperRegistry
+     *            registry used to resolve source mappers
+     * @param resourceSet
+     *            resource set receiving the generated model
+     * @param keepNames
+     *            whether the Capella names are kept even when they are not unique
+     */
+    public TransformationEngine(MapperRegistry mapperRegistry, ResourceSet resourceSet, boolean keepNames) {
+        this.keepNames = keepNames;
         this.mapperRegistry = Objects.requireNonNull(mapperRegistry, "mapperRegistry must not be null");
         this.resourceSet = Objects.requireNonNull(resourceSet, "resourceSet must not be null");
     }
@@ -93,7 +110,7 @@ public final class TransformationEngine {
         this.resourceSet.getResources().add(targetResource);
         targetResource.getContents().add(modelStructure.root());
         var defaultStructureElementCount = EObjectUtils.toStream(EcoreUtil.getAllProperContents(targetResource, false)).count();
-        var context = new TransformationContext(modelStructure);
+        var context = new TransformationContext(modelStructure, this.keepNames);
 
         var construction = new Construction(sources, context);
         construction.sources.forEach(construction::resolve);
