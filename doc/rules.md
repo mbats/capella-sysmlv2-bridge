@@ -20,10 +20,11 @@ These rules depend on a SysON issue. Check them again when the issue is closed.
 
 ## Mapping rules
 
-They are described in the [mapping of the Arcadia library](https://github.com/eclipse-capella/arcadia-sysmlv2-lib/tree/87f1b4f/doc/mapping). Only the rules on components, on the orientation of their ports, on function packages and on progress statuses are listed for now. No test checks that this list is complete: compare it with the mapping when the version of the library changes.
+They are described in the [mapping of the Arcadia library](https://github.com/eclipse-capella/arcadia-sysmlv2-lib/tree/87f1b4f/doc/mapping). Only the rules on components, on the orientation of their ports, on delegations, on function packages and on progress statuses are listed for now. No test checks that this list is complete: compare it with the mapping when the version of the library changes.
 
 | Rule | Status | Description | Implementation | Test |
 |---|---|---|---|---|
+| CE-08 | gap | Delegations. One binding links the two ports, instead of one binding for each exchange item | [Delegations](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/fa/Delegations.java) | [ComponentExchangeRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/ComponentExchangeRuleTest.java) |
 | COMP-01 | covered | One component per Capella component, in every perspective | [EntityMapper](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/oa/EntityMapper.java), [LogicalComponentMapper](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/la/LogicalComponentMapper.java), [PhysicalComponentMapper](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/pa/PhysicalComponentMapper.java), [SystemComponentMapper](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/ctx/SystemComponentMapper.java) | [ComponentRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/ComponentRuleTest.java) |
 | COMP-02 | covered | isActor | [FeatureMappingCatalog](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/FeatureMappingCatalog.java) | [ComponentRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/ComponentRuleTest.java) |
 | COMP-03 | covered | isHuman | [FeatureMappingCatalog](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/FeatureMappingCatalog.java) | [ComponentRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/ComponentRuleTest.java) |
@@ -68,8 +69,8 @@ They are described in [Capella to SysML v2 migration rules](migration-rules.md).
 | MIG-11 | todo | Exchange owned by a container that is not a common ancestor of its ends | - | - |
 | MIG-12 | todo | Type named like a neighbouring usage: qualified name | - | - |
 | MIG-13 | todo | Names of the features of a component port | - | - |
-| MIG-14 | todo | Delegation carrying its own exchange items | - | - |
-| MIG-15 | todo | Component exchange without ports | - | - |
+| MIG-14 | gap | Delegation carrying its own exchange items. The exchange items are reported, but not added to the ports | [Delegations](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/fa/Delegations.java) | [ComponentExchangeRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/ComponentExchangeRuleTest.java) |
+| MIG-15 | covered | Component exchange without ports. A port is generated at each end | [ComponentExchangeMapper](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/fa/ComponentExchangeMapper.java) | [ComponentExchangeRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/ComponentExchangeRuleTest.java) |
 | MIG-16 | todo | Name equal to a reserved word: quoted | - | - |
 | MIG-17 | todo | Control nodes of a functional chain | - | - |
 | MIG-18 | todo | Interface nested in an interface | - | - |
@@ -130,7 +131,7 @@ They are described in [Capella to SysML v2 migration rules](migration-rules.md).
 | MIG-73 | todo | Transition traces. Report entry of the transition traces, to specify with the report | - | - |
 | MIG-74 | todo | Property values | - | - |
 | MIG-75 | todo | Exchange categories | - | - |
-| MIG-76 | todo | Delegation | - | - |
+| MIG-76 | gap | Delegation. The losses are reported, but the exchange items of a port are not added to the other port | [ComponentExchangeMapper](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/fa/ComponentExchangeMapper.java), [Delegations](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/fa/Delegations.java) | [ComponentExchangeRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/ComponentExchangeRuleTest.java) |
 | MIG-77 | todo | Units | - | - |
 | MIG-78 | todo | Report entries for data, modes and states, scenarios and other sections | - | - |
 | MIG-79 | todo | Non-navigable association role named like a property | - | - |
