@@ -33,6 +33,8 @@ import org.eclipse.syson.sysml.Package;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.obeonetwork.capella.sysmlv2.transformer.TransformationEngine;
+import org.obeonetwork.capella.sysmlv2.transformer.arcadia.ArcadiaModelStructure;
+import org.obeonetwork.capella.sysmlv2.transformer.arcadia.ArcadiaPerspectiveStructure;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.MapperRegistry;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.EObjectUtils;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.TransformationResult;
@@ -85,16 +87,18 @@ class FunctionRuleTest {
     private static final FunctionalExchange EXCHANGE = FaFactory.eINSTANCE.createFunctionalExchange();
     private static final FunctionalExchange MISPLACED_EXCHANGE = FaFactory.eINSTANCE.createFunctionalExchange();
 
+    private static ArcadiaModelStructure structure;
     private static TransformationResult result;
 
     @BeforeAll
     static void transformAllVariants() {
         var model = new CapellaForSysonResourceSet("Functions");
+        structure = model.getDefaultStructure();
         var engine = new TransformationEngine(new MapperRegistry(CapellaMapperCatalog.createMappers()), model.getResourceSet());
         var sources = Stream.of(operationalAnalysis(), systemAnalysis(), logicalArchitecture(), physicalArchitecture())
                 .flatMap(architecture -> EObjectUtils.allContents(architecture).stream())
                 .toList();
-        result = engine.transformAll(sources, model.getDefaultStructure());
+        result = engine.transformAll(sources, structure);
         assertEquals(Set.of(EMPTY_CHAIN, CAPABILITY_CHAIN, FUNCTION_CHAIN, HOMONYMS.get(1), PORTS.get(0), PORTS.get(1),
                 UNNAMED.get(0), UNNAMED.get(2)),
                 result.diagnostics().stream().map(diagnostic -> diagnostic.source()).collect(Collectors.toSet()));
@@ -145,6 +149,20 @@ class FunctionRuleTest {
     }
 
     @Test
+    @Rule("MIG-2")
+    void rootFunctionsKeepTheirName() {
+        assertRoot("Main Activity", structure.operationalAnalysis(), ACTIVITY.eContainer().eContainer());
+        assertRoot("Main System Function", structure.systemAnalysis(), SYSTEM_FUNCTION.eContainer().eContainer());
+        assertRoot("Root Logical Function", structure.logicalArchitecture(), ROOT);
+        assertRoot("Main Physical Function", structure.physicalArchitecture(), PHYSICAL_FUNCTION.eContainer().eContainer());
+    }
+
+    private static void assertRoot(String name, ArcadiaPerspectiveStructure perspective, EObject source) {
+        assertSame(perspective.rootFunction(), target(source));
+        assertEquals(name, target(source).getDeclaredName());
+    }
+
+    @Test
     @Rule("PKG-01")
     void functionsBesideTheRootAreKept() {
         assertEquals("Root Logical Function", target(ROOT).getDeclaredName());
@@ -190,7 +208,7 @@ class FunctionRuleTest {
     private static EObject operationalAnalysis() {
         var analysis = OaFactory.eINSTANCE.createOperationalAnalysis();
         var functions = OaFactory.eINSTANCE.createOperationalActivityPkg();
-        var root = named(OaFactory.eINSTANCE.createOperationalActivity(), "Root");
+        var root = named(OaFactory.eINSTANCE.createOperationalActivity(), "Main Activity");
         var group = OaFactory.eINSTANCE.createOperationalActivityPkg();
         group.setName("Group");
         analysis.setOwnedFunctionPkg(functions);
@@ -203,7 +221,7 @@ class FunctionRuleTest {
     private static EObject systemAnalysis() {
         var analysis = CtxFactory.eINSTANCE.createSystemAnalysis();
         var functions = CtxFactory.eINSTANCE.createSystemFunctionPkg();
-        var root = named(CtxFactory.eINSTANCE.createSystemFunction(), "Root");
+        var root = named(CtxFactory.eINSTANCE.createSystemFunction(), "Main System Function");
         var group = CtxFactory.eINSTANCE.createSystemFunctionPkg();
         group.setName("Group");
         analysis.setOwnedFunctionPkg(functions);
@@ -273,7 +291,7 @@ class FunctionRuleTest {
     private static EObject physicalArchitecture() {
         var architecture = PaFactory.eINSTANCE.createPhysicalArchitecture();
         var functions = PaFactory.eINSTANCE.createPhysicalFunctionPkg();
-        var root = named(PaFactory.eINSTANCE.createPhysicalFunction(), "Root");
+        var root = named(PaFactory.eINSTANCE.createPhysicalFunction(), "Main Physical Function");
         var group = PaFactory.eINSTANCE.createPhysicalFunctionPkg();
         group.setName("Group");
         architecture.setOwnedFunctionPkg(functions);

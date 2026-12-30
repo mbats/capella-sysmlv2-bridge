@@ -262,11 +262,13 @@ public class MapperUtils {
 
     /**
      * Returns whether the function is the root of an architecture: the first function of its package.
+     * It is mapped to the root function of the default structure, which takes its Capella name.
      *
      * @param source
      *            function to inspect
      * @return {@code true} when the function is an architecture root
      */
+    @Rule("MIG-2")
     public static boolean isArchitectureRootFunction(AbstractFunction source) {
         var packageContainer = source.eContainer();
         return packageContainer instanceof FunctionPkg functionPkg
