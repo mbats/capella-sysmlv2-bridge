@@ -17,6 +17,8 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.eclipse.emf.ecore.EObject;
@@ -35,7 +37,8 @@ import org.polarsys.capella.core.data.information.Port;
 
 /**
  * Computes the names of the elements whose Capella name is not unique, which SysML does not accept. The first element
- * keeps its name, the next ones are suffixed with " (2)", " (3)"... in the order of the model.
+ * keeps its name, the next ones are suffixed with " (2)", " (3)"... in the order of the model. The functions without
+ * name have a generated one.
  *
  * The names are compared in the SysML owner, which can be different from the Capella one: an exchange is written in the
  * common ancestor of its ports. So the names can only be computed when all the elements are created.
@@ -61,6 +64,9 @@ public final class UniqueNames {
         var position = homonyms.indexOf(source);
         var uniqueName = of(source, context);
         MapperUtils.require(context.traceability(), source, Element.class).setDeclaredName(uniqueName);
+        if (isUnnamedFunction(source)) {
+            context.diagnostics().addWarning(source, "Function without name (I_10): it is named '" + uniqueName + "'");
+        }
         if (position > 0) {
             var isCapellaError = homonyms.subList(0, position).stream().anyMatch(homonym -> isCapellaError(homonym, source));
             context.diagnostics().addWarning(source, (isCapellaError ? "Name conflict (I_19): '" : "Name conflict: '") + name
@@ -78,12 +84,37 @@ public final class UniqueNames {
      * @return the name to write
      */
     public static String of(NamedElement source, TransformationContext context) {
+        if (isUnnamedFunction(source)) {
+            return generatedName(source, context);
+        }
         var homonyms = homonyms(source, context);
         if (homonyms.size() < 2 || context.keepNames()) {
             return source.getName();
         }
         var otherNames = siblings(source, context).map(sibling -> name(sibling, context));
         return of(Stream.concat(homonyms.stream().map(homonym -> source.getName()), otherNames).toList()).get(homonyms.indexOf(source));
+    }
+
+    /** The exchanges, the ports, the allocations and the chains need a name to refer to the function, even when the names are kept. */
+    @Rule("MIG-8")
+    private static String generatedName(NamedElement source, TransformationContext context) {
+        var names = siblings(source, context).map(sibling -> name(sibling, context)).collect(Collectors.toSet());
+        var position = siblings(source, context)
+                .flatMap(sibling -> context.traceability().lookupSource(sibling).stream())
+                .filter(UniqueNames::isUnnamedFunction)
+                .sorted(Comparator.comparing(UniqueNames::position, UniqueNames::compare))
+                .toList()
+                .indexOf(source);
+        return IntStream.iterate(1, index -> index + 1)
+                .mapToObj(index -> "Function " + index)
+                .filter(name -> !names.contains(name))
+                .skip(position)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static boolean isUnnamedFunction(EObject source) {
+        return source instanceof AbstractFunction function && (function.getName() == null || function.getName().isBlank());
     }
 
     /** Returns the element and its siblings with the same name, the one that keeps its name first. */
@@ -109,11 +140,12 @@ public final class UniqueNames {
         if (target instanceof BindingConnectorAsUsage) {
             return null;
         }
-        return context.traceability().lookupSource(target)
-                .filter(source -> !(source instanceof Structure structure && MapperUtils.isArchitecturePackage(structure)))
+        var source = context.traceability().lookupSource(target)
+                .filter(element -> !(element instanceof Structure structure && MapperUtils.isArchitecturePackage(structure)))
                 .filter(NamedElement.class::isInstance)
-                .map(source -> ((NamedElement) source).getName())
-                .orElseGet(target::getDeclaredName);
+                .map(NamedElement.class::cast);
+        // An element without name has none, whatever its target is named for now.
+        return source.isPresent() ? source.get().getName() : target.getDeclaredName();
     }
 
     /** The elements with the lowest rank keep their name. */

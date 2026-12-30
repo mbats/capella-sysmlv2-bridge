@@ -235,6 +235,7 @@ class TransformationInstanceAnalyzerTest {
         var functions = LaFactory.eINSTANCE.createLogicalFunctionPkg();
         architecture.setOwnedFunctionPkg(functions);
         var rootFunction = LaFactory.eINSTANCE.createLogicalFunction();
+        rootFunction.setName("Root");
         functions.getOwnedLogicalFunctions().add(rootFunction);
         var firstFunction = LaFactory.eINSTANCE.createLogicalFunction();
         firstFunction.setName("Start playback");

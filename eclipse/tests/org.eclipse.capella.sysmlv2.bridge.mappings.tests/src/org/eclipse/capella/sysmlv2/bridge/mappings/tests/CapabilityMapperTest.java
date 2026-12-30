@@ -179,6 +179,7 @@ class CapabilityMapperTest {
         var functions = CtxFactory.eINSTANCE.createSystemFunctionPkg();
         architecture.setOwnedFunctionPkg(functions);
         var function = CtxFactory.eINSTANCE.createSystemFunction();
+        function.setName("Function");
         functions.getOwnedSystemFunctions().add(function);
         var involvement = InteractionFactory.eINSTANCE.createAbstractFunctionAbstractCapabilityInvolvement();
         involvement.setInvolved(function);
@@ -232,7 +233,9 @@ class CapabilityMapperTest {
             var involvement = OaFactory.eINSTANCE.createEntityOperationalCapabilityInvolvement();
             involvement.setInvolved(entity);
             capability.getOwnedEntityOperationalCapabilityInvolvements().add(involvement);
-            return new Fixture(architecture, capability, OaFactory.eINSTANCE.createOperationalActivity(), entity, involvement);
+            var activity = OaFactory.eINSTANCE.createOperationalActivity();
+            activity.setName("Activity");
+            return new Fixture(architecture, capability, activity, entity, involvement);
         }
         BlockArchitecture architecture = perspective.equals("Logical")
                 ? LaFactory.eINSTANCE.createLogicalArchitecture()
@@ -252,6 +255,7 @@ class CapabilityMapperTest {
         AbstractFunction function = perspective.equals("Logical")
                 ? LaFactory.eINSTANCE.createLogicalFunction()
                 : PaFactory.eINSTANCE.createPhysicalFunction();
+        function.setName("Function");
         return new Fixture(architecture, capability, function, component, involvement);
     }
 

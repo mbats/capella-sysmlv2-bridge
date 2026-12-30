@@ -41,6 +41,7 @@ class ProgressStatusMappingTest {
             var component = LaFactory.eINSTANCE.createLogicalComponent();
             pkg.getOwnedLogicalComponents().add(component);
             var function = LaFactory.eINSTANCE.createLogicalFunction();
+            function.setName("Function");
             var status = CapellacoreFactory.eINSTANCE.createEnumerationPropertyLiteral();
             status.setName(mapping.getKey());
             component.setStatus(status);

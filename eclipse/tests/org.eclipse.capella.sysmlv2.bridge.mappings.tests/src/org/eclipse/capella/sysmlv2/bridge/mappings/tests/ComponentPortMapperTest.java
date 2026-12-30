@@ -109,6 +109,7 @@ class ComponentPortMapperTest {
         var functionPackage = LaFactory.eINSTANCE.createLogicalFunctionPkg();
         architecture.setOwnedFunctionPkg(functionPackage);
         var function = LaFactory.eINSTANCE.createLogicalFunction();
+        function.setName("Function");
         functionPackage.getOwnedLogicalFunctions().add(function);
         var input = FaFactory.eINSTANCE.createFunctionInputPort();
         function.getInputs().add(input);

@@ -74,10 +74,13 @@ class MapperUtilsTest {
     void createsFunctionsAfterThePackageThatContainsThem() {
         var outer = LaFactory.eINSTANCE.createLogicalFunction();
         var parent = LaFactory.eINSTANCE.createLogicalFunction();
+        outer.setName("Outer");
+        parent.setName("Parent");
         outer.getOwnedFunctions().add(parent);
         var pkg = LaFactory.eINSTANCE.createLogicalFunctionPkg();
         parent.getOwnedLogicalFunctionPkgs().add(pkg);
         var child = LaFactory.eINSTANCE.createLogicalFunction();
+        child.setName("Child");
         pkg.getOwnedLogicalFunctions().add(child);
 
         assertSame(parent, MapperUtils.creationParent(child, LogicalFunction.class).orElseThrow());

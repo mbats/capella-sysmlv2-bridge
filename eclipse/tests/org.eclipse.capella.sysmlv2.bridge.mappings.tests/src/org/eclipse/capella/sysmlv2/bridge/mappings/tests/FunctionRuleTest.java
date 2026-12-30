@@ -79,6 +79,7 @@ class FunctionRuleTest {
     private static final FunctionalChain CAPABILITY_CHAIN = FaFactory.eINSTANCE.createFunctionalChain("Capability Chain");
     private static final FunctionalChain FUNCTION_CHAIN = FaFactory.eINSTANCE.createFunctionalChain("Function Chain");
     private static final List<LogicalFunction> HOMONYMS = List.of(logical("Same"), logical("Same"), logical("Same (2)"));
+    private static final List<LogicalFunction> UNNAMED = List.of(logical(null), logical("Function 1"), logical(""));
     private static final List<FunctionPort> PORTS = List.of(FaFactory.eINSTANCE.createFunctionOutputPort("Out"),
             FaFactory.eINSTANCE.createFunctionOutputPort("Out"), FaFactory.eINSTANCE.createFunctionInputPort("Out"));
     private static final FunctionalExchange EXCHANGE = FaFactory.eINSTANCE.createFunctionalExchange();
@@ -93,7 +94,8 @@ class FunctionRuleTest {
                 .flatMap(architecture -> EObjectUtils.allContents(architecture).stream())
                 .toList();
         result = engine.transformAll(sources, model.getDefaultStructure());
-        assertEquals(Set.of(EMPTY_CHAIN, CAPABILITY_CHAIN, FUNCTION_CHAIN, HOMONYMS.get(1), PORTS.get(0), PORTS.get(1)),
+        assertEquals(Set.of(EMPTY_CHAIN, CAPABILITY_CHAIN, FUNCTION_CHAIN, HOMONYMS.get(1), PORTS.get(0), PORTS.get(1),
+                UNNAMED.get(0), UNNAMED.get(2)),
                 result.diagnostics().stream().map(diagnostic -> diagnostic.source()).collect(Collectors.toSet()));
     }
 
@@ -151,6 +153,14 @@ class FunctionRuleTest {
     }
 
     @Test
+    @Rule("MIG-8")
+    void functionsWithoutNameHaveAGeneratedOne() {
+        assertEquals(List.of("Function 2", "Function 1", "Function 3"), UNNAMED.stream().map(source -> target(source).getDeclaredName()).toList());
+        assertEquals(List.of("Function without name (I_10): it is named 'Function 2'"), result.diagnostics().stream()
+                .filter(diagnostic -> diagnostic.source() == UNNAMED.get(0)).map(diagnostic -> diagnostic.message()).toList());
+    }
+
+    @Test
     @Rule("MIG-52")
     void emptyChainsAreMigratedAndReported() {
         for (var chain : List.of(EMPTY_CHAIN, CAPABILITY_CHAIN, FUNCTION_CHAIN)) {
@@ -202,6 +212,7 @@ class FunctionRuleTest {
         FUNCTIONS.getOwnedLogicalFunctionPkgs().add(POWER);
         POWER.getOwnedLogicalFunctions().add(MANAGE);
         MANAGE.getOwnedFunctions().addAll(HOMONYMS);
+        MANAGE.getOwnedFunctions().addAll(UNNAMED);
         MANAGE.getOutputs().addAll(List.of((FunctionOutputPort) PORTS.get(0), (FunctionOutputPort) PORTS.get(1)));
         MANAGE.getInputs().add((FunctionInputPort) PORTS.get(2));
         ROOT.getOwnedLogicalFunctionPkgs().add(UTILITIES);

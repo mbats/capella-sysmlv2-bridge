@@ -171,6 +171,9 @@ public final class CapellaTestFixtures {
         }
         var source = (AbstractFunction) EcoreUtil.create(root.eClass());
         var target = (AbstractFunction) EcoreUtil.create(root.eClass());
+        root.setName("Root");
+        source.setName("Source");
+        target.setName("Target");
         root.getOwnedFunctions().add(source);
         root.getOwnedFunctions().add(target);
         var exchange = FaFactory.eINSTANCE.createFunctionalExchange();

@@ -43,6 +43,7 @@ class OperationalActivityMapperTest {
         var functionPackage = OaFactory.eINSTANCE.createOperationalActivityPkg();
         architecture.setOwnedFunctionPkg(functionPackage);
         var root = OaFactory.eINSTANCE.createOperationalActivity();
+        root.setName("Root");
         functionPackage.getOwnedOperationalActivities().add(root);
         root.getOwnedFunctions().add(source);
         var model = new CapellaForSysonResourceSet("IFE");
