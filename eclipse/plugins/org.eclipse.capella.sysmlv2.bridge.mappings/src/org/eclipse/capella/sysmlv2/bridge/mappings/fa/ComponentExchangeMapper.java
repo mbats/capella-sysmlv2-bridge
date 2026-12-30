@@ -33,6 +33,7 @@ import org.eclipse.capella.sysmlv2.bridge.mappings.SysmlNames;
 import org.eclipse.emf.ecore.EClass;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.syson.sysml.Feature;
+import org.eclipse.syson.sysml.FeatureDirectionKind;
 import org.eclipse.syson.sysml.InterfaceUsage;
 import org.eclipse.syson.sysml.PartUsage;
 import org.eclipse.syson.sysml.PortUsage;
@@ -46,6 +47,7 @@ import org.polarsys.capella.common.data.modellingcore.ModellingcorePackage;
 import org.polarsys.capella.core.data.cs.Component;
 import org.polarsys.capella.core.data.fa.ComponentExchange;
 import org.polarsys.capella.core.data.fa.ComponentExchangeEnd;
+import org.polarsys.capella.core.data.fa.ComponentExchangeKind;
 import org.polarsys.capella.core.data.fa.FaPackage;
 import org.polarsys.capella.core.data.oa.CommunicationMean;
 
@@ -89,7 +91,28 @@ public final class ComponentExchangeMapper extends ElementMapper<ComponentExchan
         var to = MapperUtils.require(context.traceability(), endpoints.getLast(), endpointType);
         reportLostPart(source, source.getSource(), context);
         reportLostPart(source, source.getTarget(), context);
+        if (source.getKind() != ComponentExchangeKind.DELEGATION
+                && (from.getDirection() == FeatureDirectionKind.IN || to.getDirection() == FeatureDirectionKind.OUT)) {
+            return createReversedExchange(source, from, to, context);
+        }
         return CREATION_SERVICE.createComponentExchange(from, to);
+    }
+
+    /** Capella saves an exchange that leaves an input port or enters an output port, but the service refuses it: hide the directions from it. */
+    @Rule("MIG-102")
+    private static InterfaceUsage createReversedExchange(ComponentExchange source, Feature from, Feature to, TransformationContext context) {
+        var fromDirection = from.getDirection();
+        var toDirection = to.getDirection();
+        try {
+            from.setDirection(null);
+            to.setDirection(null);
+            var target = CREATION_SERVICE.createComponentExchange(from, to);
+            context.diagnostics().addWarning(source, "Exchange that leaves an input port or enters an output port: it is migrated as it is");
+            return target;
+        } finally {
+            from.setDirection(fromDirection);
+            to.setDirection(toDirection);
+        }
     }
 
     /** An exchange can be connected to one of the parts of a component, but the component is written once. */
