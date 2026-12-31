@@ -62,10 +62,7 @@ abstract class AbstractFunctionPortMapper<S extends FunctionPort> extends Elemen
             capellaFeature = FaPackage.Literals.FUNCTION_INPUT_PORT__INCOMING_EXCHANGE_ITEMS;
         }
         var itemBindings = Stream.of(new FeatureMapping<S>(capellaFeature, SysmlNames.FEATURE_VALUE, this::mapExchangeItems));
-        return Stream.concat(itemBindings, Stream.concat(
-                FeatureMappingCatalog.<S> getPortRealizationMappings().stream(),
-                FeatureMappingCatalog.<S> getArcadiaElementMappings().stream()))
-                .toList();
+        return Stream.concat(itemBindings, FeatureMappingCatalog.<S> getArcadiaElementMappings().stream()).toList();
     }
 
     @Override
@@ -74,6 +71,7 @@ abstract class AbstractFunctionPortMapper<S extends FunctionPort> extends Elemen
         if (owner == null) {
             throw new IllegalStateException("Unable to find the owning capella Function");
         }
+        MapperUtils.reportPortRealizations(source, context);
         return COMMON_CREATION_SERVICE.createFunctionPort(MapperUtils.require(context.traceability(), owner, ActionUsage.class), direction);
     }
 
@@ -85,7 +83,7 @@ abstract class AbstractFunctionPortMapper<S extends FunctionPort> extends Elemen
 
     @Override
     public Set<String> getIgnoredFeatures() {
-        return FeatureMappingCatalog.ARCADIA_ELEMENT_IGNORED_FEATURES;
+        return FeatureMappingCatalog.PORT_IGNORED_FEATURES;
     }
 
     private static Optional<AbstractFunction> findOwningCapellaFunction(FunctionPort source) {

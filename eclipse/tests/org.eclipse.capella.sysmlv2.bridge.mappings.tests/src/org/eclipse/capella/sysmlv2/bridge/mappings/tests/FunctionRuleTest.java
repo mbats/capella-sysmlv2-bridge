@@ -30,6 +30,7 @@ import org.eclipse.syson.sysml.ActionUsage;
 import org.eclipse.syson.sysml.Element;
 import org.eclipse.syson.sysml.FlowUsage;
 import org.eclipse.syson.sysml.Package;
+import org.eclipse.syson.sysml.Usage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.obeonetwork.capella.sysmlv2.transformer.TransformationEngine;
@@ -47,6 +48,7 @@ import org.polarsys.capella.core.data.fa.FunctionOutputPort;
 import org.polarsys.capella.core.data.fa.FunctionPort;
 import org.polarsys.capella.core.data.fa.FunctionalChain;
 import org.polarsys.capella.core.data.fa.FunctionalExchange;
+import org.polarsys.capella.core.data.information.InformationFactory;
 import org.polarsys.capella.core.data.la.LaFactory;
 import org.polarsys.capella.core.data.la.LogicalFunction;
 import org.polarsys.capella.core.data.la.LogicalFunctionPkg;
@@ -87,6 +89,9 @@ class FunctionRuleTest {
     private static final FunctionalExchange EXCHANGE = FaFactory.eINSTANCE.createFunctionalExchange();
     private static final FunctionalExchange MISPLACED_EXCHANGE = FaFactory.eINSTANCE.createFunctionalExchange();
 
+    private static final FunctionInputPort REALIZING_PORT = FaFactory.eINSTANCE.createFunctionInputPort("In");
+    private static final FunctionInputPort REALIZED_PORT = FaFactory.eINSTANCE.createFunctionInputPort("In");
+
     private static ArcadiaModelStructure structure;
     private static TransformationResult result;
 
@@ -100,7 +105,7 @@ class FunctionRuleTest {
                 .toList();
         result = engine.transformAll(sources, structure);
         assertEquals(Set.of(EMPTY_CHAIN, CAPABILITY_CHAIN, FUNCTION_CHAIN, HOMONYMS.get(1), PORTS.get(0), PORTS.get(1),
-                UNNAMED.get(0), UNNAMED.get(2)),
+                UNNAMED.get(0), UNNAMED.get(2), REALIZING_PORT),
                 result.diagnostics().stream().map(diagnostic -> diagnostic.source()).collect(Collectors.toSet()));
     }
 
@@ -146,6 +151,24 @@ class FunctionRuleTest {
     void exchangesAreInTheCommonAncestorOfTheirEnds() {
         assertTrue(target(MISPLACED_EXCHANGE) instanceof FlowUsage);
         assertSame(target(ROOT), target(MISPLACED_EXCHANGE).getOwner());
+    }
+
+    @Test
+    @Rule("MIG-54")
+    void realizationsOfPortsAreOnlyReported() {
+        assertEquals(List.of(), QUERY.getRealized((Usage) target(REALIZING_PORT)));
+        assertEquals(1, result.diagnostics().stream().filter(diagnostic -> diagnostic.source() == REALIZING_PORT).count());
+    }
+
+    @Test
+    @Rule("MIG-72")
+    void realizationsGoFromTheRealizedToTheRealizingFunction() {
+        var realizing = (ActionUsage) target(LOG);
+        var realized = (ActionUsage) target(SYSTEM_FUNCTION);
+        assertEquals(List.of(realized), QUERY.getRealized(realizing));
+        assertEquals(List.of(realizing), QUERY.getRealizing(realized));
+        assertEquals(List.of(), QUERY.getRealized(realized));
+        assertSame(realizing, QUERY.getRealizations(realizing).getFirst().getOwner());
     }
 
     @Test
@@ -248,12 +271,16 @@ class FunctionRuleTest {
         ARCHIVE.getOwnedLogicalFunctions().add(STORE);
 
         var output = FaFactory.eINSTANCE.createFunctionOutputPort("Out");
-        var input = FaFactory.eINSTANCE.createFunctionInputPort("In");
         LOG.getOutputs().add(output);
-        STORE.getInputs().add(input);
+        STORE.getInputs().add(REALIZING_PORT);
+        SYSTEM_FUNCTION.getInputs().add(REALIZED_PORT);
+        var portRealization = InformationFactory.eINSTANCE.createPortRealization();
+        portRealization.setSourceElement(REALIZING_PORT);
+        portRealization.setTargetElement(REALIZED_PORT);
+        REALIZING_PORT.getOwnedPortRealizations().add(portRealization);
         EXCHANGE.setName("Data");
         EXCHANGE.setSource(output);
-        EXCHANGE.setTarget(input);
+        EXCHANGE.setTarget(REALIZING_PORT);
         ROOT.getOwnedFunctionalExchanges().add(EXCHANGE);
         var misplacedOutput = FaFactory.eINSTANCE.createFunctionOutputPort("Misplaced Out");
         var misplacedInput = FaFactory.eINSTANCE.createFunctionInputPort("Misplaced In");

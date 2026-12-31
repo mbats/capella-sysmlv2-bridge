@@ -114,6 +114,7 @@ public final class CapellaMapperCatalog {
             NOT_TRANSLATED_DEPLOYMENTPACKAGE_CLASSES,
             List.of(EpbsPackage.Literals.EPBS_ARCHITECTURE, EpbsPackage.Literals.PHYSICAL_ARCHITECTURE_REALIZATION),
             NOT_TRANSLATED_CAPELLACOMMONPACKAGE_CLASSES,
+            List.of(InformationPackage.Literals.PORT_REALIZATION),
             List.of(CsPackage.Literals.INTERFACE_IMPLEMENTATION, CsPackage.Literals.INTERFACE_USE),
             List.of(InteractionPackage.Literals.ABSTRACT_CAPABILITY_EXTEND, InteractionPackage.Literals.ABSTRACT_CAPABILITY_EXTENSION_POINT),
             List.of(SharedmodelPackage.Literals.GENERIC_PKG));

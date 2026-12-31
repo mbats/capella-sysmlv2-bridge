@@ -40,6 +40,7 @@ import org.polarsys.capella.core.data.cs.ComponentArchitecture;
 import org.polarsys.capella.core.data.cs.ComponentPkg;
 import org.polarsys.capella.core.data.fa.AbstractFunction;
 import org.polarsys.capella.core.data.fa.FunctionPkg;
+import org.polarsys.capella.core.data.information.Port;
 
 /**
  * Utility class centralizing methods used by mappers.
@@ -108,14 +109,35 @@ public class MapperUtils {
     }
 
     /**
-     * Maps Capella realization traces using the service that maintains both realization directions.
+     * Reports the realizations of a port, which are not written: the Arcadia library does not cover them yet (OP-PORT-REAL).
+     *
+     * @param source
+     *            port that can realize other ports
+     * @param context
+     *            transformation context
+     */
+    @Rule("MIG-54")
+    public static void reportPortRealizations(Port source, TransformationContext context) {
+        var realized = source.getOwnedPortRealizations().stream()
+                .map(AbstractTrace::getTargetElement)
+                .filter(Objects::nonNull)
+                .map(EObjectUtils::describe)
+                .toList();
+        if (!realized.isEmpty()) {
+            context.diagnostics().addWarning(source, "Realization of a port: it is not written. Realized: " + String.join(", ", realized));
+        }
+    }
+
+    /**
+     * Maps Capella realization traces using the service that maintains both realization directions. The source of a Capella
+     * trace is the realizing element, whereas the source of the allocation is the realized one: the service swaps the ends.
      *
      * @param realizations
      *            realization traces to map
      * @param traceability
      *            source-to-target correspondences
      */
-    @Rule("REAL-01")
+    @Rule({ "MIG-72", "REAL-01" })
     public static void mapRealizationLinks(Collection<? extends AbstractTrace> realizations, Traceability traceability) {
         realizations.forEach(realization -> {
             var sourceElement = realization.getSourceElement();

@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.eclipse.capella.model.transverse.services.CommonQueryService;
 import org.eclipse.capella.sysmlv2.bridge.application.CapellaForSysonResourceSet;
@@ -35,6 +36,7 @@ import org.obeonetwork.capella.sysmlv2.transformer.mapping.MapperRegistry;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.TransformationResult;
 import org.polarsys.capella.core.data.fa.ComponentPort;
 import org.polarsys.capella.core.data.fa.OrientationPortKind;
+import org.polarsys.capella.core.data.information.InformationFactory;
 
 /**
  * Checks the rules that apply to the ports of components and to the direction of their exchanges.
@@ -85,6 +87,23 @@ class ComponentPortRuleTest {
         KnownGap.of("MIG-102", () -> assertTrue(hasFeature(sourcePort, FeatureDirectionKind.OUT)));
     }
 
+    @Test
+    @Rule("MIG-54")
+    void realizationsOfPortsAreOnlyReported() {
+        var realized = componentExchange(Perspective.SYSTEM);
+        var realizing = componentExchange(Perspective.LOGICAL);
+        var source = (ComponentPort) realizing.exchange().getSourcePort();
+        var realization = InformationFactory.eINSTANCE.createPortRealization();
+        realization.setSourceElement(source);
+        realization.setTargetElement(realized.exchange().getSourcePort());
+        source.getOwnedPortRealizations().add(realization);
+        var result = transform(realized, realizing);
+
+        assertEquals(List.of(), QUERY.getRealized(port(source, result)));
+        assertEquals(List.of(source), result.diagnostics().stream().map(diagnostic -> diagnostic.source()).toList());
+        assertEquals("WARNING", result.diagnostics().getFirst().severity().name());
+    }
+
     private static void assertExchange(ComponentExchangeFixture fixture, TransformationResult result) {
         var target = (InterfaceUsage) result.traceability().lookupTarget(fixture.exchange()).orElseThrow();
         assertTrue(QUERY.isComponentExchange(target));
@@ -105,9 +124,10 @@ class ComponentPortRuleTest {
         return (PortUsage) result.traceability().lookupTarget(source).orElseThrow();
     }
 
-    private static TransformationResult transform(ComponentExchangeFixture fixture) {
+    private static TransformationResult transform(ComponentExchangeFixture... fixtures) {
+        var inputs = Stream.of(fixtures).flatMap(fixture -> fixture.inputs().stream()).toList();
         var model = new CapellaForSysonResourceSet("Ports");
         return new TransformationEngine(new MapperRegistry(CapellaMapperCatalog.createMappers()), model.getResourceSet())
-                .transformAll(fixture.inputs(), model.getDefaultStructure());
+                .transformAll(inputs, model.getDefaultStructure());
     }
 }

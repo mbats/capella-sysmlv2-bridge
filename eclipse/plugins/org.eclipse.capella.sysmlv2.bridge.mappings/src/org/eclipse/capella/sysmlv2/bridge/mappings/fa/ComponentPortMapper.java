@@ -68,12 +68,7 @@ public final class ComponentPortMapper extends ElementMapper<ComponentPort, Port
 
         var arcadiaElementMapping = FeatureMappingCatalog.<ComponentPort> getArcadiaElementMappings().stream();
 
-        var portRealizationMapping = FeatureMappingCatalog.<ComponentPort> getPortRealizationMappings().stream();
-
-        return Stream.concat(portRealizationMapping,
-                Stream.concat(componentPortMappings,
-                        arcadiaElementMapping))
-                .toList();
+        return Stream.concat(componentPortMappings, arcadiaElementMapping).toList();
     }
 
     @Rule("CP-02")
@@ -86,6 +81,7 @@ public final class ComponentPortMapper extends ElementMapper<ComponentPort, Port
             case INOUT -> FeatureDirectionKind.INOUT;
             case UNSET -> null;
         };
+        MapperUtils.reportPortRealizations(source, context);
         return COMMON_CREATION_SERVICE.createComponentPort(owner, direction);
     }
 
@@ -99,7 +95,7 @@ public final class ComponentPortMapper extends ElementMapper<ComponentPort, Port
     @Override
     public Set<String> getIgnoredFeatures() {
         var ignoredFeats = new HashSet<String>();
-        ignoredFeats.addAll(FeatureMappingCatalog.ARCADIA_ELEMENT_IGNORED_FEATURES);
+        ignoredFeats.addAll(FeatureMappingCatalog.PORT_IGNORED_FEATURES);
         ignoredFeats.add(FaPackage.Literals.COMPONENT_PORT__KIND.getName());
         return ignoredFeats;
     }

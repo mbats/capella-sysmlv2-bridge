@@ -40,7 +40,6 @@ import org.polarsys.capella.core.data.cs.CsPackage;
 import org.polarsys.capella.core.data.fa.AbstractFunction;
 import org.polarsys.capella.core.data.fa.FaPackage;
 import org.polarsys.capella.core.data.information.InformationPackage;
-import org.polarsys.capella.core.data.information.Port;
 
 /**
  * Factory methods for the {@link FeatureMapping} declarations shared by the different Capella element mappers.
@@ -68,6 +67,14 @@ public final class FeatureMappingCatalog {
             CapellacorePackage.Literals.GENERALIZABLE_ELEMENT__ABSTRACT.getName(),
             CapellacorePackage.Literals.GENERALIZABLE_ELEMENT__SUPER.getName(),
             CapellacorePackage.Literals.GENERALIZABLE_ELEMENT__SUB.getName());
+
+    /** The realizations of ports are not written: see {@link MapperUtils#reportPortRealizations}. */
+    @Rule("MIG-54")
+    public static final Set<String> PORT_IGNORED_FEATURES = Stream.concat(ARCADIA_ELEMENT_IGNORED_FEATURES.stream(), Stream.of(
+            InformationPackage.Literals.PORT__OWNED_PORT_REALIZATIONS.getName(),
+            InformationPackage.Literals.PORT__OUTGOING_PORT_REALIZATIONS.getName(),
+            InformationPackage.Literals.PORT__INCOMING_PORT_REALIZATIONS.getName()))
+            .collect(Collectors.toUnmodifiableSet());
 
     private FeatureMappingCatalog() {
         /* This utility class should not be instantiated */
@@ -126,23 +133,6 @@ public final class FeatureMappingCatalog {
                                 context.traceability())),
                 new DocumentingMapping<>(FaPackage.Literals.ABSTRACT_FUNCTION__OUT_FUNCTION_REALIZATIONS, ARCADIA_PREFIX + ARCADIA_REALIZATION + PATH_SEPARATOR + ARCADIA_REALIZED),
                 new DocumentingMapping<>(FaPackage.Literals.ABSTRACT_FUNCTION__IN_FUNCTION_REALIZATIONS, ARCADIA_PREFIX + ARCADIA_REALIZATION + PATH_SEPARATOR + ARCADIA_REALIZING));
-    }
-
-    /**
-     * Creates the realization features mapped for Arcadia port.
-     *
-     * @param <S>
-     *            the mapped Capella function type
-     * @return the feature mappings
-     */
-    public static <S extends Port> List<FeatureMapping<S>> getPortRealizationMappings() {
-        return List.of(
-                new FeatureMapping<>(InformationPackage.Literals.PORT__OWNED_PORT_REALIZATIONS,
-                        ARCADIA_PREFIX + ARCADIA_REALIZATION + PATH_SEPARATOR + ARCADIA_REALIZED, ARCADIA_PREFIX + ARCADIA_REALIZATION,
-                        (S source, TransformationContext context) -> MapperUtils.mapRealizationLinks(source.getOwnedPortRealizations(),
-                                context.traceability())),
-                new DocumentingMapping<>(InformationPackage.Literals.PORT__OUTGOING_PORT_REALIZATIONS, ARCADIA_PREFIX + ARCADIA_REALIZATION + PATH_SEPARATOR + ARCADIA_REALIZED),
-                new DocumentingMapping<>(InformationPackage.Literals.PORT__INCOMING_PORT_REALIZATIONS, ARCADIA_PREFIX + ARCADIA_REALIZATION + PATH_SEPARATOR + ARCADIA_REALIZING));
     }
 
     /**
