@@ -24,13 +24,17 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import org.eclipse.capella.model.transverse.services.CommonCreationService;
+import org.eclipse.capella.model.transverse.services.CommonQueryService;
 import org.eclipse.capella.model.transverse.services.CommonUpdateService;
 import org.eclipse.capella.sysmlv2.bridge.mappings.ArcadiaNames;
 import org.eclipse.capella.sysmlv2.bridge.mappings.FeatureMappingCatalog;
 import org.eclipse.capella.sysmlv2.bridge.mappings.MapperUtils;
+import org.eclipse.capella.sysmlv2.bridge.mappings.Rule;
 import org.eclipse.capella.sysmlv2.bridge.mappings.SysmlNames;
+import org.eclipse.capella.sysmlv2.bridge.mappings.UniqueNames;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.syson.sysml.ActionUsage;
+import org.eclipse.syson.sysml.Element;
 import org.eclipse.syson.sysml.Feature;
 import org.eclipse.syson.sysml.FlowUsage;
 import org.eclipse.syson.sysml.ItemUsage;
@@ -57,6 +61,8 @@ public final class FunctionalExchangeMapper extends ElementMapper<FunctionalExch
 
     private static final CommonUpdateService UPDATE_SERVICE = new CommonUpdateService();
 
+    private static final CommonQueryService QUERY_SERVICE = new CommonQueryService();
+
     public FunctionalExchangeMapper() {
         super(FunctionalExchange.class, ArcadiaNames.FUNCTIONAL_EXCHANGE);
     }
@@ -79,13 +85,28 @@ public final class FunctionalExchangeMapper extends ElementMapper<FunctionalExch
                 .orElseThrow(() -> new IllegalArgumentException("Missing or unsupported functional exchange endpoint"));
     }
 
+    /** The service writes the exchange in the closest common ancestor of its ends, whatever its Capella owner. */
+    @Rule("MIG-11")
     @Override
     protected FlowUsage createTarget(FunctionalExchange source, TransformationContext context) {
         var endpoints = getCreationDependencies(source);
         var from = mappedEndpoint(endpoints.getFirst(), context);
         var to = mappedEndpoint(endpoints.getLast(), context);
 
-        return CREATION_SERVICE.createFunctionalExchange(from, to);
+        var target = CREATION_SERVICE.createFunctionalExchange(from, to);
+        if (target != null) {
+            nameGeneratedPort(endpoints.getFirst(), QUERY_SERVICE.getFunctionalExchangeSource(target), "FOP", context);
+            nameGeneratedPort(endpoints.getLast(), QUERY_SERVICE.getFunctionalExchangeTarget(target), "FIP", context);
+        }
+        return target;
+    }
+
+    /** An interaction links two activities directly: the service generates the ports. */
+    @Rule("MIG-10")
+    private static void nameGeneratedPort(EObject endpoint, Element port, String prefix, TransformationContext context) {
+        if (endpoint instanceof OperationalActivity activity) {
+            UniqueNames.nameGeneratedPort(activity, port, prefix, context);
+        }
     }
 
     private static Feature mappedEndpoint(EObject source, TransformationContext context) {
@@ -129,6 +150,18 @@ public final class FunctionalExchangeMapper extends ElementMapper<FunctionalExch
                         }))
                 .filter(java.util.Objects::nonNull)
                 .toList();
-        UPDATE_SERVICE.updatePayload(MapperUtils.require(context.traceability(), source, FlowUsage.class), ArcadiaNames.FUNCTIONAL_EXCHANGE + "::payload", items);
+        var target = MapperUtils.require(context.traceability(), source, FlowUsage.class);
+        UPDATE_SERVICE.updatePayload(target, ArcadiaNames.FUNCTIONAL_EXCHANGE + "::payload", items);
+        mapItemsOfGeneratedPorts(target, items, context);
+    }
+
+    /** The generated ports have the exchange items of the interaction. */
+    @Rule("MIG-10")
+    private static void mapItemsOfGeneratedPorts(FlowUsage target, List<ItemUsage> items, TransformationContext context) {
+        Stream.of(QUERY_SERVICE.getFunctionalExchangeSource(target), QUERY_SERVICE.getFunctionalExchangeTarget(target))
+                .filter(ItemUsage.class::isInstance)
+                .map(ItemUsage.class::cast)
+                .filter(port -> context.traceability().lookupSource(port).isEmpty())
+                .forEach(port -> UPDATE_SERVICE.setFunctionPortExchangeItems(port, items));
     }
 }

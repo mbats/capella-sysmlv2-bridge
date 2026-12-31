@@ -217,7 +217,7 @@ public final class TransformationCoverageAnalyzer {
                 mappers.stream().map(ElementMapper::getTargetQualifiedName),
                 mappers.stream()
                         .flatMap(mapper -> mapper.getFeatureMappings().stream())
-                        .flatMap(mapping -> mapping.getCreatedConcept().stream()))
+                        .flatMap(mapping -> mapping.getCreatedConcepts().stream()))
                 .filter(target -> target.startsWith("Arcadia::"))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 

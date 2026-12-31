@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -41,7 +42,7 @@ class RuleRegistryIT {
 
     private final Map<String, String> implementations = links(Path.of("../eclipse/plugins"));
 
-    private final Map<String, String> tests = links(Path.of("../eclipse/tests"));
+    private final Map<String, String> tests = links(Path.of("../eclipse/tests"), Path.of("../eclipse/official-product-it"));
 
     @Test
     void everyMigrationRuleIsRegistered() throws IOException {
@@ -68,15 +69,13 @@ class RuleRegistryIT {
             gaps.addAll(find(file, "KnownGap\\.of\\(\"(" + RULE + ")\""));
         }
         assertThat(withStatus("gap")).isEqualTo(gaps);
-        assertThat(withStatus("covered", "gap")).isEqualTo(new TreeSet<>(this.tests.keySet()));
+        assertThat(withStatus("covered", "gap", "export")).isEqualTo(new TreeSet<>(this.tests.keySet()));
         assertThat(this.implementations.keySet()).containsAll(withStatus("covered"));
     }
 
     @Test
     void knownDeviationsOnlyConcernGaps() throws IOException {
         var allowed = withStatus("gap");
-        // The rules on function packages are not registered yet.
-        allowed.add("PKG-01");
         try (var files = Files.list(DEVIATIONS)) {
             for (var file : files.toList()) {
                 assertThat(allowed).as(file.toString()).containsAll(find(file, "(?m)^(" + RULE + ") "));
@@ -101,7 +100,7 @@ class RuleRegistryIT {
                 var cells = line.split("\\|");
                 assertThat(cells).as(line).hasSize(6);
                 var entry = new Entry(cells[2].strip(), cells[4].strip(), cells[5].strip());
-                assertThat(entry.status()).as(line).isIn("covered", "gap", "todo");
+                assertThat(entry.status()).as(line).isIn("covered", "gap", "export", "todo");
                 assertThat(cells[3]).as(line).isNotBlank();
                 assertThat(result.put(cells[1].strip(), entry)).as("Duplicate rule: " + line).isNull();
             }
@@ -111,14 +110,14 @@ class RuleRegistryIT {
         return result;
     }
 
-    /** For each rule, the links to the classes that cite it with the Rule annotation, as they are written in the table. */
-    private static Map<String, String> links(Path directory) {
+    /** For each rule, the links to the classes that cite it with the Rule annotation, or with a tag, as they are written in the table. */
+    private static Map<String, String> links(Path... directories) {
         var result = new TreeMap<String, String>();
         try {
-            for (var file : javaFiles(directory)) {
+            for (var file : javaFiles(directories)) {
                 var name = file.getFileName().toString().replace(".java", "");
                 var link = "[" + name + "](" + file.toString().replace('\\', '/') + ")";
-                for (var annotation : find(file, "@Rule\\(([^)]*)\\)").stream().collect(Collectors.joining()).split("\"")) {
+                for (var annotation : find(file, "@(?:Rule|Tag)\\(([^)]*)\\)").stream().collect(Collectors.joining()).split("\"")) {
                     if (annotation.matches(RULE) && !result.getOrDefault(annotation, "").contains(link)) {
                         result.merge(annotation, link, (left, right) -> left + ", " + right);
                     }
@@ -130,12 +129,15 @@ class RuleRegistryIT {
         return result;
     }
 
-    private static List<Path> javaFiles(Path directory) throws IOException {
-        try (var files = Files.walk(directory)) {
-            return files.filter(file -> file.toString().endsWith(".java") && !file.toString().contains("target"))
-                    .sorted(Comparator.comparing(file -> file.getFileName().toString()))
-                    .toList();
+    private static List<Path> javaFiles(Path... directories) throws IOException {
+        var result = new ArrayList<Path>();
+        for (var directory : directories) {
+            try (var files = Files.walk(directory)) {
+                files.filter(file -> file.toString().endsWith(".java") && !file.toString().contains("target")).forEach(result::add);
+            }
         }
+        result.sort(Comparator.comparing(file -> file.getFileName().toString()));
+        return result;
     }
 
     private static Set<String> find(Path file, String regex) throws IOException {

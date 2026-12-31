@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -31,6 +32,7 @@ import org.eclipse.syson.sysml.EndFeatureMembership;
 import org.eclipse.syson.sysml.Feature;
 import org.eclipse.syson.sysml.FeatureChaining;
 import org.eclipse.syson.sysml.FeatureTyping;
+import org.eclipse.syson.sysml.InterfaceUsage;
 import org.eclipse.syson.sysml.Package;
 import org.eclipse.syson.sysml.PartUsage;
 import org.eclipse.syson.sysml.PerformActionUsage;
@@ -46,10 +48,13 @@ import org.polarsys.capella.core.data.capellacommon.CapellacommonFactory;
 import org.polarsys.capella.core.data.capellacore.CapellacoreFactory;
 import org.polarsys.capella.core.data.cs.Component;
 import org.polarsys.capella.core.data.cs.CsFactory;
+import org.polarsys.capella.core.data.cs.Part;
 import org.polarsys.capella.core.data.ctx.CtxFactory;
 import org.polarsys.capella.core.data.ctx.SystemComponent;
 import org.polarsys.capella.core.data.fa.AbstractFunction;
+import org.polarsys.capella.core.data.fa.ComponentExchange;
 import org.polarsys.capella.core.data.fa.FaFactory;
+import org.polarsys.capella.core.data.fa.OrientationPortKind;
 import org.polarsys.capella.core.data.la.LaFactory;
 import org.polarsys.capella.core.data.la.LogicalComponent;
 import org.polarsys.capella.core.data.la.LogicalFunction;
@@ -72,17 +77,21 @@ class ComponentRuleTest {
     // Operational Analysis
     private static final Entity OFFICE = entity("Office");
     private static final Entity HELP_DESK = entity("Help Desk");
+    private static final Entity PACKAGED_ENTITY = entity("Packaged Entity");
 
     // System Analysis
     private static final SystemComponent SYSTEM = CtxFactory.eINSTANCE.createSystemComponent();
     private static final SystemComponent HUMAN_ACTOR = CtxFactory.eINSTANCE.createSystemComponent();
     private static final SystemComponent ACTOR = CtxFactory.eINSTANCE.createSystemComponent();
+    private static final SystemComponent PACKAGED_ACTOR = CtxFactory.eINSTANCE.createSystemComponent();
 
     // Logical Architecture
     private static final LogicalComponent LOGICAL_SYSTEM = logical("Control \"system\" l'été ");
+    private static final LogicalComponent SECOND_SYSTEM = logical("Second System");
     private static final LogicalComponent CONTROLLER = logical("Controller");
     private static final LogicalComponent WATCHDOG = logical("Watchdog");
     private static final LogicalComponent PACKAGED = logical("Packaged");
+    private static final LogicalComponent IN_PACKAGED = logical("In Packaged");
     private static final LogicalComponent SENSOR = logical("Sensor");
     private static final LogicalComponent HOMONYM = logical("Sensor");
     private static final LogicalComponent WHEEL = logical("Wheel");
@@ -91,11 +100,29 @@ class ComponentRuleTest {
     private static final LogicalFunction PROCESS = logicalFunction("Process");
     private static final LogicalFunction OTHER_PROCESS = logicalFunction("Process");
 
+    private static final ComponentExchange WHEEL_EXCHANGE = FaFactory.eINSTANCE.createComponentExchange();
+
     // Physical Architecture
     private static final PhysicalComponent PHYSICAL_SYSTEM = physical("Physical System", PhysicalComponentNature.UNSET);
     private static final PhysicalComponent NODE = physical("Board", PhysicalComponentNature.NODE);
     private static final PhysicalComponent BEHAVIOR = physical("Firmware", PhysicalComponentNature.BEHAVIOR);
     private static final PhysicalComponent UNSET = physical("Unset", PhysicalComponentNature.UNSET);
+
+    private static final PhysicalComponent UNSET_HOST = physical("Unset Host", PhysicalComponentNature.UNSET);
+
+    private static final PhysicalComponent UNSET_ACTOR = physical("Unset Actor", PhysicalComponentNature.UNSET);
+
+    private static final PhysicalComponent NODE_ACTOR = physical("Computer Board", PhysicalComponentNature.NODE);
+
+    private static final PhysicalComponent BEHAVIOR_ACTOR = physical("Updater", PhysicalComponentNature.BEHAVIOR);
+
+    private static final PhysicalComponent NODE_IN_BEHAVIOR = physical("Misplaced Board", PhysicalComponentNature.NODE);
+
+    private static final PhysicalComponent BEHAVIOR_IN_NODE = physical("Misplaced Firmware", PhysicalComponentNature.BEHAVIOR);
+
+    private static final PhysicalComponent HOSTED_NODE = physical("Hosted Board", PhysicalComponentNature.NODE);
+
+    private static final PhysicalComponent PACKAGED_NODE = physical("Packaged Node", PhysicalComponentNature.NODE);
 
     private static TransformationResult result;
 
@@ -103,10 +130,12 @@ class ComponentRuleTest {
     static void transformAllVariants() {
         var model = new CapellaForSysonResourceSet("Components");
         var engine = new TransformationEngine(new MapperRegistry(CapellaMapperCatalog.createMappers()), model.getResourceSet());
-        var sources = Stream.of(operationalAnalysis(), systemAnalysis(), logicalArchitecture(), physicalArchitecture())
+        var logicalArchitecture = logicalArchitecture();
+        var sources = Stream.of(operationalAnalysis(), systemAnalysis(), logicalArchitecture, physicalArchitecture())
                 .flatMap(architecture -> EObjectUtils.allContents(architecture).stream())
                 .toList();
-        result = engine.transformAll(sources, model.getDefaultStructure());
+        // Capella needs an editing domain to find the parts of a component.
+        CapellaTestFixtures.withEditingDomain(logicalArchitecture, () -> result = engine.transformAll(sources, model.getDefaultStructure()));
     }
 
     @Test
@@ -129,16 +158,55 @@ class ComponentRuleTest {
     }
 
     @Test
-    @Rule({ "COMP-04", "NODE-01" })
-    void nodesAreNodeComponents() {
-        KnownGap.of("COMP-04", () -> assertEquals("Arcadia::NodeComponent", type(part(NODE))));
-        KnownGap.of("NODE-01", () -> assertEquals("Arcadia::NodeComponent", type(part(NODE))));
+    @Rule({ "COMP-02", "COMP-03" })
+    void defaultFlagsAreNotWritten() {
+        for (var flag : List.of(CommonQueryService.ARCADIA_IS_ACTOR, CommonQueryService.ARCADIA_IS_HUMAN)) {
+            assertFalse(ownedFeatures(part(CONTROLLER)).anyMatch(feature -> flag.equals(feature.getName())), flag);
+        }
+        assertFalse(ownedFeatures(part(ACTOR)).anyMatch(feature -> CommonQueryService.ARCADIA_IS_HUMAN.equals(feature.getName())));
     }
 
     @Test
-    @Rule("NODE-02")
+    void onlyExistingDescriptionsAreWritten() {
+        assertEquals("Checks the controller", QUERY.getArcadiaElementDescription(part(WATCHDOG)));
+        for (var source : List.of(CONTROLLER, SENSOR)) {
+            assertTrue(part(source).getDocumentation().isEmpty(), source.getName());
+        }
+    }
+
+    @Test
+    @Rule({ "COMP-04", "NODE-01" })
+    void nodesAreNodeComponents() {
+        assertEquals("Arcadia::NodeComponent", type(part(NODE)));
+        assertEquals("Arcadia::NodeComponent", type(part(NODE_ACTOR)));
+        assertTrue(QUERY.isComponentActor(part(NODE_ACTOR)));
+        assertEquals("Structure", part(NODE_ACTOR).getOwner().getDeclaredName());
+    }
+
+    @Test
+    @Rule({ "COMP-04", "NODE-02" })
     void behaviorsAreBehaviorComponents() {
-        KnownGap.of("NODE-02", () -> assertEquals("Arcadia::BehaviorComponent", type(part(BEHAVIOR))));
+        assertEquals("Arcadia::BehaviorComponent", type(part(BEHAVIOR)));
+        assertEquals("Arcadia::BehaviorComponent", type(part(BEHAVIOR_ACTOR)));
+        assertTrue(QUERY.isComponentActor(part(BEHAVIOR_ACTOR)));
+        assertSame(part(BEHAVIOR), part(BEHAVIOR_ACTOR).getOwner());
+    }
+
+    @Test
+    @Rule({ "NODE-01", "NODE-02" })
+    void misplacedComponentsKeepTheirContainerAndNature() {
+        assertSame(part(BEHAVIOR), part(NODE_IN_BEHAVIOR).getOwner());
+        assertEquals("Arcadia::NodeComponent", type(part(NODE_IN_BEHAVIOR)));
+        assertSame(part(NODE), part(BEHAVIOR_IN_NODE).getOwner());
+        assertEquals("Arcadia::BehaviorComponent", type(part(BEHAVIOR_IN_NODE)));
+    }
+
+    @Test
+    @Rule({ "NODE-01", "NODE-02" })
+    void componentsHaveOneType() {
+        for (var source : List.of(NODE, BEHAVIOR, UNSET, NODE_ACTOR, BEHAVIOR_ACTOR)) {
+            assertEquals(1, part(source).getOwnedRelationship().stream().filter(FeatureTyping.class::isInstance).count(), source.getName());
+        }
     }
 
     @Test
@@ -149,8 +217,10 @@ class ComponentRuleTest {
 
     @Test
     @Rule("MIG-7")
-    void unsetNatureIsBehaviorByDefault() {
-        KnownGap.of("MIG-7", () -> assertEquals("Arcadia::BehaviorComponent", type(part(UNSET))));
+    void unsetNatureIsBehaviorUnlessActorOrHostOfNodes() {
+        assertEquals("Arcadia::BehaviorComponent", type(part(UNSET)));
+        assertEquals("Arcadia::NodeComponent", type(part(UNSET_HOST)));
+        assertEquals("Arcadia::NodeComponent", type(part(UNSET_ACTOR)));
     }
 
     @Test
@@ -178,8 +248,8 @@ class ComponentRuleTest {
     @Test
     @Rule("MIG-94")
     void allocatedFunctionsWithTheSameNameAreRenamed() {
-        KnownGap.of("MIG-94", () -> assertEquals("Process (2)",
-                performs(part(CONTROLLER)).map(Element::getDeclaredName).toList().getLast()));
+        assertEquals(Arrays.asList(null, "Process (2)"), performs(part(CONTROLLER)).map(Element::getDeclaredName).toList());
+        assertTrue(isReported(CONTROLLER));
     }
 
     @Test
@@ -199,12 +269,39 @@ class ComponentRuleTest {
 
     @Test
     @Rule("PKG-05")
-    void componentPackagesAreKept() {
-        assertTrue(EObjectUtils.toStream(part(LOGICAL_SYSTEM).eAllContents()).anyMatch(part(PACKAGED)::equals));
-        KnownGap.of("PKG-05", () -> {
-            assertTrue(part(PACKAGED).getOwner() instanceof Package);
-            assertEquals("Electronics", part(PACKAGED).getOwner().getDeclaredName());
-        });
+    void componentPackagesOwnedByAComponentAreKept() {
+        assertTrue(part(PACKAGED).getOwner() instanceof Package);
+        assertEquals("Electronics", part(PACKAGED).getOwner().getDeclaredName());
+        assertSame(part(LOGICAL_SYSTEM), part(PACKAGED).getOwner().getOwner());
+        assertSame(part(PACKAGED), part(IN_PACKAGED).getOwner());
+        assertEquals(List.of(part(SYSTEM)), realized(part(PACKAGED)));
+    }
+
+    @Test
+    @Rule("PKG-05")
+    void componentPackagesOwnedByAPackageAreKept() {
+        for (var source : List.of(PACKAGED_ENTITY, PACKAGED_ACTOR, PACKAGED_NODE)) {
+            var inner = part(source).getOwner();
+            assertEquals("Inner", inner.getDeclaredName(), source.getName());
+            assertEquals("Outer", inner.getOwner().getDeclaredName(), source.getName());
+            assertEquals("Structure", inner.getOwner().getOwner().getDeclaredName(), source.getName());
+        }
+        assertTrue(QUERY.isComponentActor(part(PACKAGED_ACTOR)));
+        assertEquals("Arcadia::NodeComponent", type(part(PACKAGED_NODE)));
+    }
+
+    @Test
+    @Rule("PKG-05")
+    void componentPackageOfTheArchitectureIsTheStructurePackage() {
+        assertSame(part(SYSTEM).getOwner(), target(SYSTEM.eContainer()));
+        assertEquals("Structure", ((Element) target(SYSTEM.eContainer())).getDeclaredName());
+    }
+
+    @Test
+    @Rule("PKG-05")
+    void componentsBesideTheRootAreKept() {
+        assertEquals("Second System", part(SECOND_SYSTEM).getDeclaredName());
+        assertSame(part(LOGICAL_SYSTEM).getOwner(), part(SECOND_SYSTEM).getOwner());
     }
 
     @Test
@@ -254,21 +351,35 @@ class ComponentRuleTest {
     @Rule("MIG-4")
     void siblingHomonymsAreRenamed() {
         assertEquals("Sensor", part(SENSOR).getDeclaredName());
-        KnownGap.of("MIG-4", () -> assertEquals("Sensor (2)", part(HOMONYM).getDeclaredName()));
+        assertEquals("Sensor (2)", part(HOMONYM).getDeclaredName());
+        assertFalse(isReported(SENSOR));
+        assertTrue(isReported(HOMONYM));
     }
 
     @Test
     @Rule("MIG-6")
     void componentWithSeveralPartsIsWrittenOnceAndReported() {
         assertEquals(1, generated(PartUsage.class).filter(part -> "Wheel".equals(part.getDeclaredName())).count());
-        KnownGap.of("MIG-6", () -> assertTrue(isReported(WHEEL)));
+        var message = result.diagnostics().stream().filter(diagnostic -> diagnostic.source() == WHEEL).findFirst().orElseThrow().message();
+        assertTrue(message.contains("2 parts"), message);
+        assertTrue(message.contains("› Second Wheel"), message);
+        assertFalse(message.contains("› Wheel"), message);
+        assertFalse(isReported(SENSOR));
+    }
+
+    @Test
+    @Rule("MIG-6")
+    void exchangeConnectedToOneOfSeveralPartsIsWrittenAndReported() {
+        assertTrue(target(WHEEL_EXCHANGE) instanceof InterfaceUsage);
+        assertTrue(isReported(WHEEL_EXCHANGE));
     }
 
     @Test
     @Rule("MIG-52")
     void invalidHumanDecompositionIsMigratedAndReported() {
         assertSame(part(HUMAN_ACTOR), part((Component) HUMAN_ACTOR.getOwnedSystemComponents().getFirst()).getOwner());
-        KnownGap.of("MIG-52", () -> assertTrue(isReported(HUMAN_ACTOR)));
+        assertTrue(isReported(HUMAN_ACTOR));
+        assertFalse(isReported(ACTOR));
     }
 
     private static EObject operationalAnalysis() {
@@ -277,6 +388,13 @@ class ComponentRuleTest {
         analysis.setOwnedEntityPkg(entities);
         entities.getOwnedEntities().add(OFFICE);
         OFFICE.getOwnedEntities().add(HELP_DESK);
+        var outer = OaFactory.eINSTANCE.createEntityPkg();
+        var inner = OaFactory.eINSTANCE.createEntityPkg();
+        outer.setName("Outer");
+        inner.setName("Inner");
+        entities.getOwnedEntityPkgs().add(outer);
+        outer.getOwnedEntityPkgs().add(inner);
+        inner.getOwnedEntities().add(PACKAGED_ENTITY);
         var roles = OaFactory.eINSTANCE.createRolePkg();
         var role = OaFactory.eINSTANCE.createRole();
         role.setName("Support Role");
@@ -288,7 +406,17 @@ class ComponentRuleTest {
     private static EObject systemAnalysis() {
         var analysis = CtxFactory.eINSTANCE.createSystemAnalysis();
         var components = CtxFactory.eINSTANCE.createSystemComponentPkg();
+        components.setName("System Components");
         analysis.setOwnedSystemComponentPkg(components);
+        var outer = CtxFactory.eINSTANCE.createSystemComponentPkg();
+        var inner = CtxFactory.eINSTANCE.createSystemComponentPkg();
+        outer.setName("Outer");
+        inner.setName("Inner");
+        components.getOwnedSystemComponentPkgs().add(outer);
+        outer.getOwnedSystemComponentPkgs().add(inner);
+        PACKAGED_ACTOR.setName("Packaged Actor");
+        PACKAGED_ACTOR.setActor(true);
+        inner.getOwnedSystemComponents().add(PACKAGED_ACTOR);
         SYSTEM.setName("System");
         ACTOR.setName("Computer");
         ACTOR.setActor(true);
@@ -315,9 +443,11 @@ class ComponentRuleTest {
 
         var components = LaFactory.eINSTANCE.createLogicalComponentPkg();
         architecture.setOwnedLogicalComponentPkg(components);
-        components.getOwnedLogicalComponents().add(LOGICAL_SYSTEM);
+        components.getOwnedLogicalComponents().addAll(List.of(LOGICAL_SYSTEM, SECOND_SYSTEM));
         LOGICAL_SYSTEM.getOwnedLogicalComponents().addAll(List.of(CONTROLLER, SENSOR, HOMONYM, WHEEL, ABSTRACT_HOST, SPECIFIC_HOST));
         CONTROLLER.getOwnedLogicalComponents().add(WATCHDOG);
+        WATCHDOG.setDescription("Checks the controller");
+        SENSOR.setDescription("");
         allocate(CONTROLLER, PROCESS);
         allocate(CONTROLLER, OTHER_PROCESS);
         realize(LOGICAL_SYSTEM, SYSTEM);
@@ -325,6 +455,8 @@ class ComponentRuleTest {
         var electronics = LaFactory.eINSTANCE.createLogicalComponentPkg();
         electronics.setName("Electronics");
         electronics.getOwnedLogicalComponents().add(PACKAGED);
+        PACKAGED.getOwnedLogicalComponents().add(IN_PACKAGED);
+        realize(PACKAGED, SYSTEM);
         LOGICAL_SYSTEM.getOwnedLogicalComponentPkgs().add(electronics);
 
         var interfaces = CsFactory.eINSTANCE.createInterfacePkg();
@@ -336,6 +468,20 @@ class ComponentRuleTest {
             part.setAbstractType(WHEEL);
             LOGICAL_SYSTEM.getOwnedFeatures().add(part);
         }
+        var wheelPort = FaFactory.eINSTANCE.createComponentPort("Rotation Out");
+        wheelPort.setOrientation(OrientationPortKind.OUT);
+        WHEEL.getOwnedFeatures().add(wheelPort);
+        var controllerPort = FaFactory.eINSTANCE.createComponentPort("Rotation In");
+        controllerPort.setOrientation(OrientationPortKind.IN);
+        CONTROLLER.getOwnedFeatures().add(controllerPort);
+        var wheelEnd = FaFactory.eINSTANCE.createComponentExchangeEnd();
+        wheelEnd.setPort(wheelPort);
+        wheelEnd.setPart((Part) LOGICAL_SYSTEM.getOwnedFeatures().getLast());
+        WHEEL_EXCHANGE.setName("Rotation");
+        WHEEL_EXCHANGE.getOwnedComponentExchangeEnds().add(wheelEnd);
+        WHEEL_EXCHANGE.setSource(wheelEnd);
+        WHEEL_EXCHANGE.setTarget(controllerPort);
+        LOGICAL_SYSTEM.getOwnedComponentExchanges().add(WHEEL_EXCHANGE);
 
         ABSTRACT_HOST.setAbstract(true);
         var generalization = CapellacoreFactory.eINSTANCE.createGeneralization();
@@ -349,8 +495,19 @@ class ComponentRuleTest {
         var architecture = PaFactory.eINSTANCE.createPhysicalArchitecture();
         var components = PaFactory.eINSTANCE.createPhysicalComponentPkg();
         architecture.setOwnedPhysicalComponentPkg(components);
-        components.getOwnedPhysicalComponents().add(PHYSICAL_SYSTEM);
-        PHYSICAL_SYSTEM.getOwnedPhysicalComponents().addAll(List.of(NODE, BEHAVIOR, UNSET));
+        var outer = PaFactory.eINSTANCE.createPhysicalComponentPkg();
+        var inner = PaFactory.eINSTANCE.createPhysicalComponentPkg();
+        outer.setName("Outer");
+        inner.setName("Inner");
+        components.getOwnedPhysicalComponentPkgs().add(outer);
+        outer.getOwnedPhysicalComponentPkgs().add(inner);
+        inner.getOwnedPhysicalComponents().add(PACKAGED_NODE);
+        List.of(UNSET_ACTOR, NODE_ACTOR, BEHAVIOR_ACTOR).forEach(actor -> actor.setActor(true));
+        components.getOwnedPhysicalComponents().addAll(List.of(PHYSICAL_SYSTEM, NODE_ACTOR, UNSET_ACTOR));
+        PHYSICAL_SYSTEM.getOwnedPhysicalComponents().addAll(List.of(NODE, BEHAVIOR, UNSET, UNSET_HOST));
+        NODE.getOwnedPhysicalComponents().add(BEHAVIOR_IN_NODE);
+        BEHAVIOR.getOwnedPhysicalComponents().addAll(List.of(BEHAVIOR_ACTOR, NODE_IN_BEHAVIOR));
+        UNSET_HOST.getOwnedPhysicalComponents().add(HOSTED_NODE);
         NODE.setKind(PhysicalComponentKind.HARDWARE);
         realize(PHYSICAL_SYSTEM, LOGICAL_SYSTEM);
         realize(BEHAVIOR, SENSOR);

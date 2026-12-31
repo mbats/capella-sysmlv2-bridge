@@ -16,7 +16,11 @@ import java.util.Map;
 import org.eclipse.capella.model.transverse.services.CommonQueryService;
 import org.eclipse.capella.sysmlv2.bridge.application.CapellaForSysonResourceSet;
 import org.eclipse.capella.sysmlv2.bridge.mappings.CapellaMapperCatalog;
+import org.eclipse.capella.sysmlv2.bridge.mappings.Rule;
+import org.eclipse.syson.sysml.Element;
 import org.eclipse.syson.sysml.Feature;
+import org.eclipse.syson.sysml.MetadataUsage;
+import org.eclipse.syson.sysml.Package;
 import org.junit.jupiter.api.Test;
 import org.obeonetwork.capella.sysmlv2.transformer.TransformationEngine;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.MapperRegistry;
@@ -27,15 +31,17 @@ class ProgressStatusMappingTest {
     private static final CommonQueryService QUERY = new CommonQueryService();
 
     @Test
+    @Rule("ELEM-07")
     void mapsDefaultStatusesOnArchitectureRootsAndFunctions() {
-        for (var mapping : Map.of("DRAFT", "tbd", "TO BE REVIEWED", "tbr", "TO BE DISCUSSED", "tbc",
-                "REWORK NECESSARY", "open", "UNDER REWORK", "open", "REVIEWED", "done").entrySet()) {
+        for (var mapping : Map.of("DRAFT", "tbd", "TODO", "tbd", "TO BE REVIEWED", "tbr", "TO_BE_REVIEWED", "tbr", "TO_BE_DISCUSSED", "tbc",
+                "REWORK_NECESSARY", "open", "UNDER_REWORK", "open", "REVIEWED", "done", "REVIEWED_OK", "done").entrySet()) {
             var architecture = LaFactory.eINSTANCE.createLogicalArchitecture();
             var pkg = LaFactory.eINSTANCE.createLogicalComponentPkg();
             architecture.setOwnedLogicalComponentPkg(pkg);
             var component = LaFactory.eINSTANCE.createLogicalComponent();
             pkg.getOwnedLogicalComponents().add(component);
             var function = LaFactory.eINSTANCE.createLogicalFunction();
+            function.setName("Function");
             var status = CapellacoreFactory.eINSTANCE.createEnumerationPropertyLiteral();
             status.setName(mapping.getKey());
             component.setStatus(status);
@@ -54,6 +60,38 @@ class ProgressStatusMappingTest {
     }
 
     @Test
+    @Rule("PKG-06")
+    void mapsDescriptionsAndStatusesOfPackages() {
+        var architecture = LaFactory.eINSTANCE.createLogicalArchitecture();
+        var structure = LaFactory.eINSTANCE.createLogicalComponentPkg();
+        architecture.setOwnedLogicalComponentPkg(structure);
+        var group = LaFactory.eINSTANCE.createLogicalComponentPkg();
+        structure.getOwnedLogicalComponentPkgs().add(group);
+        var status = CapellacoreFactory.eINSTANCE.createEnumerationPropertyLiteral();
+        status.setName("TO_BE_REVIEWED");
+        for (var pkg : List.of(structure, group)) {
+            pkg.setStatus(status);
+            pkg.setDescription("Some components");
+        }
+
+        var model = new CapellaForSysonResourceSet("Statuses");
+        var result = new TransformationEngine(new MapperRegistry(CapellaMapperCatalog.createMappers()),
+                model.getResourceSet()).transformAll(List.of(structure, group), model.getDefaultStructure());
+
+        for (var pkg : List.of(structure, group)) {
+            var target = (Package) result.traceability().lookupTarget(pkg).orElseThrow();
+            assertEquals("Some components", QUERY.getArcadiaElementDescription(target));
+            var metadata = target.getOwnedElement().stream().filter(MetadataUsage.class::isInstance).map(MetadataUsage.class::cast).toList();
+            assertEquals(1, metadata.size());
+            assertTrue(QUERY.isStatusInfo(metadata.getFirst()));
+            assertEquals(List.of("tbr"), QUERY.getFeatureReferenceValue(metadata.getFirst(), CommonQueryService.STATUS).stream()
+                    .map(value -> ((Element) value).getDeclaredName()).toList());
+        }
+        assertTrue(result.diagnostics().isEmpty(), result.diagnostics().toString());
+    }
+
+    @Test
+    @Rule("ELEM-07")
     void leavesMissingAndCustomStatusesUnsetAndReportsCustomValues() {
         var missing = LaFactory.eINSTANCE.createLogicalComponent();
         var custom = LaFactory.eINSTANCE.createLogicalComponent();

@@ -25,6 +25,7 @@ import org.eclipse.capella.model.transverse.services.CommonUpdateService;
 import org.eclipse.capella.sysmlv2.bridge.mappings.ArcadiaNames;
 import org.eclipse.capella.sysmlv2.bridge.mappings.FeatureMappingCatalog;
 import org.eclipse.capella.sysmlv2.bridge.mappings.MapperUtils;
+import org.eclipse.capella.sysmlv2.bridge.mappings.Rule;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.syson.sysml.Feature;
 import org.eclipse.syson.sysml.FeatureDirectionKind;
@@ -67,32 +68,20 @@ public final class ComponentPortMapper extends ElementMapper<ComponentPort, Port
 
         var arcadiaElementMapping = FeatureMappingCatalog.<ComponentPort> getArcadiaElementMappings().stream();
 
-        var portRealizationMapping = FeatureMappingCatalog.<ComponentPort> getPortRealizationMappings().stream();
-
-        return Stream.concat(portRealizationMapping,
-                Stream.concat(componentPortMappings,
-                        arcadiaElementMapping))
-                .toList();
+        return Stream.concat(componentPortMappings, arcadiaElementMapping).toList();
     }
 
+    @Rule("CP-02")
     @Override
     protected PortUsage createTarget(ComponentPort source, TransformationContext context) {
         var owner = MapperUtils.require(context.traceability(), getCreationDependencies(source).getFirst(), PartUsage.class);
-        var portDirection = switch (source.getOrientation()) {
-            case IN -> Optional.of(FeatureDirectionKind.IN);
-            case OUT -> Optional.of(FeatureDirectionKind.OUT);
-            case INOUT -> Optional.of(FeatureDirectionKind.INOUT);
-            case UNSET -> Optional.empty();
+        var direction = switch (source.getOrientation()) {
+            case IN -> FeatureDirectionKind.IN;
+            case OUT -> FeatureDirectionKind.OUT;
+            case INOUT -> FeatureDirectionKind.INOUT;
+            case UNSET -> null;
         };
-
-        if (portDirection.isEmpty()) {
-            throw new IllegalStateException("Unable to map an unset component port orientation");
-        }
-
-        var direction = portDirection.filter(FeatureDirectionKind.class::isInstance)
-                .map(FeatureDirectionKind.class::cast)
-                .orElseThrow();
-
+        MapperUtils.reportPortRealizations(source, context);
         return COMMON_CREATION_SERVICE.createComponentPort(owner, direction);
     }
 
@@ -106,7 +95,7 @@ public final class ComponentPortMapper extends ElementMapper<ComponentPort, Port
     @Override
     public Set<String> getIgnoredFeatures() {
         var ignoredFeats = new HashSet<String>();
-        ignoredFeats.addAll(FeatureMappingCatalog.ARCADIA_ELEMENT_IGNORED_FEATURES);
+        ignoredFeats.addAll(FeatureMappingCatalog.PORT_IGNORED_FEATURES);
         ignoredFeats.add(FaPackage.Literals.COMPONENT_PORT__KIND.getName());
         return ignoredFeats;
     }

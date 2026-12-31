@@ -55,7 +55,7 @@ public final class EquinoxTransformationService implements TransformationService
         var startedAt = Instant.now();
         try (var model = CapellaModelLoadingUtils.load(request)) {
             var transformation = ModelTransformationUtils.transform(
-                    model.root(), model.root().getName());
+                    model.root(), model.root().getName(), request.shortName(), request.keepNames());
             return TransformationReportingUtils.generate(transformation, request, startedAt);
         } catch (TransformationCommandException exception) {
             throw exception;

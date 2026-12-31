@@ -53,7 +53,6 @@ import org.polarsys.capella.core.data.ctx.CtxPackage;
 import org.polarsys.capella.core.data.epbs.EpbsPackage;
 import org.polarsys.capella.core.data.fa.FaFactory;
 import org.polarsys.capella.core.data.fa.FaPackage;
-import org.polarsys.capella.core.data.information.InformationFactory;
 import org.polarsys.capella.core.data.information.InformationPackage;
 import org.polarsys.capella.core.data.interaction.InteractionFactory;
 import org.polarsys.capella.core.data.interaction.InteractionPackage;
@@ -85,9 +84,6 @@ class RealizationCoverageTest {
                 Map.entry("SystemComponent", List.of("realizedComponents", "realizingComponents")),
                 Map.entry("LogicalComponent", List.of("realizedComponents", "realizingComponents")),
                 Map.entry("PhysicalComponent", List.of("realizedComponents", "realizingComponents")),
-                Map.entry("FunctionInputPort", List.of("outgoingPortRealizations", "incomingPortRealizations")),
-                Map.entry("FunctionOutputPort", List.of("outgoingPortRealizations", "incomingPortRealizations")),
-                Map.entry("ComponentPort", List.of("outgoingPortRealizations", "incomingPortRealizations")),
                 Map.entry("ComponentExchange", List.of("outgoingComponentExchangeRealizations", "incomingComponentExchangeRealizations")),
                 Map.entry("FunctionalExchange", List.of("outgoingFunctionalExchangeRealizations", "incomingFunctionalExchangeRealizations")),
                 Map.entry("FunctionalChain", List.of("realizedFunctionalChains", "realizingFunctionalChains")),
@@ -107,7 +103,7 @@ class RealizationCoverageTest {
                 CapellacommonPackage.Literals.CAPABILITY_REALIZATION_INVOLVEMENT,
                 FaPackage.Literals.FUNCTION_REALIZATION, FaPackage.Literals.FUNCTIONAL_CHAIN_REALIZATION,
                 FaPackage.Literals.FUNCTIONAL_EXCHANGE_REALIZATION, FaPackage.Literals.COMPONENT_EXCHANGE_REALIZATION,
-                CsPackage.Literals.COMPONENT_REALIZATION, InformationPackage.Literals.PORT_REALIZATION, InformationPackage.Literals.PORT_ALLOCATION,
+                CsPackage.Literals.COMPONENT_REALIZATION, InformationPackage.Literals.PORT_ALLOCATION,
                 InformationPackage.Literals.INFORMATION_REALIZATION, InteractionPackage.Literals.ABSTRACT_CAPABILITY_REALIZATION);
         var inheritedTypes = Map.of(OaPackage.Literals.OPERATIONAL_PROCESS, FaPackage.Literals.FUNCTIONAL_CHAIN,
                 OaPackage.Literals.COMMUNICATION_MEAN, FaPackage.Literals.COMPONENT_EXCHANGE,
@@ -195,9 +191,6 @@ class RealizationCoverageTest {
                             CsFactory.eINSTANCE.createComponentRealization(), "ownedComponentRealizations", "realizedSystemComponents", "realizingLogicalComponents");
                     check(resource, PaPackage.Literals.PHYSICAL_COMPONENT, LaPackage.Literals.LOGICAL_COMPONENT,
                             CsFactory.eINSTANCE.createComponentRealization(), "ownedComponentRealizations", "realizedLogicalComponents", "realizingPhysicalComponents");
-                    for (var port : List.of(FaPackage.Literals.FUNCTION_INPUT_PORT, FaPackage.Literals.FUNCTION_OUTPUT_PORT, FaPackage.Literals.COMPONENT_PORT)) {
-                        check(resource, port, port, InformationFactory.eINSTANCE.createPortRealization(), "ownedPortRealizations", "outgoingPortRealizations", "incomingPortRealizations");
-                    }
                     check(resource, FaPackage.Literals.COMPONENT_EXCHANGE, FaPackage.Literals.COMPONENT_EXCHANGE,
                             FaFactory.eINSTANCE.createComponentExchangeRealization(), "ownedComponentExchangeRealizations", "realizedComponentExchanges", "realizingComponentExchanges");
                     check(resource, CtxPackage.Literals.CAPABILITY, OaPackage.Literals.OPERATIONAL_CAPABILITY,
@@ -221,12 +214,10 @@ class RealizationCoverageTest {
         trace.setTargetElement(target);
         ((List<EObject>) source.eGet(source.eClass().getEStructuralFeature(owned))).add(trace);
         if (forward != null) {
-            assertTrue(((List<?>) source.eGet(sourceType.getEStructuralFeature(forward))).contains(
-                    forward.equals("outgoingPortRealizations") ? trace : target), forward);
+            assertTrue(((List<?>) source.eGet(sourceType.getEStructuralFeature(forward))).contains(target), forward);
         }
         if (inverse != null) {
-            assertTrue(((List<?>) target.eGet(targetType.getEStructuralFeature(inverse))).contains(
-                    inverse.equals("incomingPortRealizations") ? trace : source), inverse);
+            assertTrue(((List<?>) target.eGet(targetType.getEStructuralFeature(inverse))).contains(source), inverse);
         }
         var model = new CapellaForSysonResourceSet("Realizations");
         var context = new TransformationContext(model.getDefaultStructure());

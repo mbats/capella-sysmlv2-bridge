@@ -67,7 +67,7 @@ class CapellaMapperCatalogTest {
 
     @Test
     void catalogRegistersOnlyImplementedMappers() {
-        assertEquals(20, CapellaMapperCatalog.createMappers().size());
+        assertEquals(28, CapellaMapperCatalog.createMappers().size());
     }
 
     @Test

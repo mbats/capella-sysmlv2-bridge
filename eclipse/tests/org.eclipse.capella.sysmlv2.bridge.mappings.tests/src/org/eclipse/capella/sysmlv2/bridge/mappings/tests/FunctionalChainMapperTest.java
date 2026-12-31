@@ -158,21 +158,19 @@ class FunctionalChainMapperTest {
         assertEquals(List.of(fixture.exchange()), new FunctionalChainMapper().getCreationDependencies(fixture.chain()));
         var result = transform(EObjectUtils.allContents(fixture.architecture()));
         assertSame(result.traceability().lookupTarget(fixture.root()).orElseThrow(), target(fixture, result).getOwner());
-        assertEquals(List.of(target(fixture, result)), QUERY.getFeatureReferenceValue(
-                (OccurrenceUsage) result.traceability().lookupTarget(capability).orElseThrow(), ArcadiaNames.INVOLVED_FUNCTIONAL_CHAINS));
+        var capabilityTarget = (OccurrenceUsage) result.traceability().lookupTarget(capability).orElseThrow();
+        var emptyTarget = (ActionUsage) result.traceability().lookupTarget(empty).orElseThrow();
+        assertSame(capabilityTarget, emptyTarget.getOwner());
+        assertEquals(List.of(target(fixture, result), emptyTarget), QUERY.getFeatureReferenceValue(capabilityTarget, ArcadiaNames.INVOLVED_FUNCTIONAL_CHAINS));
         assertTrue(result.traceability().isMapped(involvement));
-        assertTrue(result.traceability().isSkipped(empty));
         assertTrue(capability.getOwnedFunctionalChainAbstractCapabilityInvolvements().stream()
-                .filter(link -> link.getFunctionalChain() == empty).allMatch(result.traceability()::isSkipped));
-        assertEquals(2, result.diagnostics().size(), result.diagnostics().toString());
-        assertTrue(result.diagnostics().stream().allMatch(value -> value.severity().name().equals("WARNING")));
-        assertEquals(1, result.diagnostics().stream().filter(value -> value.source() == capability
-                && value.message().contains("Omitting reference from capability ")).count());
-        var warning = result.diagnostics().stream().filter(value -> value.source() == capability).findFirst().orElseThrow();
-        assertTrue(warning.formattedMessage().contains("System Analysis › Capabilities › Control engine"));
+                .filter(link -> link.getFunctionalChain() == empty).allMatch(result.traceability()::isMapped));
+        assertEquals(1, result.diagnostics().size(), result.diagnostics().toString());
+        var warning = result.diagnostics().getFirst();
+        assertSame(empty, warning.source());
+        assertEquals("WARNING", warning.severity().name());
         assertTrue(warning.formattedMessage().contains("System Analysis › Capabilities › Control engine › Empty chain"));
         assertTrue(warning.formattedMessage().contains("id: " + empty.getId()));
-        assertTrue(warning.formattedMessage().contains("id: " + capability.getId()));
     }
 
     @Test
@@ -206,17 +204,17 @@ class FunctionalChainMapperTest {
     }
 
     @Test
-    void logsAndSkipsEmptyChainsWhileContinuingTheTransformation() {
+    void migratesAndLogsEmptyChains() {
         for (String perspective : List.of("Operational", "System", "Logical", "Physical")) {
             var fixture = fixture(perspective);
             var result = transform(EObjectUtils.allContents(fixture.architecture()));
-            assertTrue(result.traceability().lookupTarget(fixture.chain()).isEmpty());
+            assertTrue(QUERY.isFunctionalChain(target(fixture, result)));
+            assertSame(result.traceability().lookupTarget(fixture.root()).orElseThrow(), target(fixture, result).getOwner());
             var warning = result.diagnostics().stream().filter(value -> value.source() == fixture.chain()).findFirst().orElseThrow();
-            assertEquals("Skipping functional chain with no involved functional exchanges", warning.message());
+            assertEquals("Functional chain with no involved functional exchanges: it is migrated with its functions only", warning.message());
             assertEquals(warning.message() + " [Source: " + EObjectUtils.describe(fixture.chain()) + "]", warning.formattedMessage());
             assertTrue(result.diagnostics().stream().anyMatch(value -> value.message().contains("no involved functional exchanges")
                     && value.severity().name().equals("WARNING")));
-            assertTrue(result.traceability().isSkipped(fixture.chain()));
             assertTrue(result.diagnostics().stream().noneMatch(value -> value.severity().name().equals("ERROR")), result.diagnostics().toString());
             assertTrue(result.traceability().lookupTarget(fixture.first()).isPresent());
             assertTrue(result.traceability().lookupTarget(fixture.exchange()).isPresent());

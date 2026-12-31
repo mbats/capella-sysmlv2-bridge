@@ -14,6 +14,7 @@ package org.obeonetwork.capella.sysmlv2.transformer.mapping;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiConsumer;
 
 import org.eclipse.emf.ecore.EClass;
@@ -39,25 +40,31 @@ public class FeatureMapping<S extends EObject> {
 
     private final EClass mappedReferencedElementType;
 
-    private final String createdConcept;
+    private final Set<String> createdConcepts;
 
     public FeatureMapping(EStructuralFeature capellaFeature, String sysmlFeature, BiConsumer<S, TransformationContext> transformation) {
-        this(capellaFeature, sysmlFeature, transformation, null, null);
+        this(capellaFeature, sysmlFeature, transformation, null, Set.of());
     }
 
     /** Declares the library concept created by this feature mapping. */
     public FeatureMapping(EStructuralFeature capellaFeature, String sysmlFeature, String createdConcept,
             BiConsumer<S, TransformationContext> transformation) {
-        this(capellaFeature, sysmlFeature, transformation, null, Objects.requireNonNull(createdConcept, "createdConcept must not be null"));
+        this(capellaFeature, sysmlFeature, Set.of(createdConcept), transformation);
+    }
+
+    /** Declares the library concepts among which this feature mapping chooses. */
+    public FeatureMapping(EStructuralFeature capellaFeature, String sysmlFeature, Set<String> createdConcepts,
+            BiConsumer<S, TransformationContext> transformation) {
+        this(capellaFeature, sysmlFeature, transformation, null, createdConcepts);
     }
 
     private FeatureMapping(EStructuralFeature capellaFeature, String sysmlFeature, BiConsumer<S, TransformationContext> transformation,
-            EClass mappedReferencedElementType, String createdConcept) {
+            EClass mappedReferencedElementType, Set<String> createdConcepts) {
         this.capellaFeature = Objects.requireNonNull(capellaFeature, "capellaFeature must not be null");
         this.sysmlFeature = Objects.requireNonNull(sysmlFeature, "sysmlFeature must not be null");
         this.transformation = Objects.requireNonNull(transformation, "transformation must not be null");
         this.mappedReferencedElementType = mappedReferencedElementType;
-        this.createdConcept = createdConcept;
+        this.createdConcepts = Set.copyOf(createdConcepts);
     }
 
     /**
@@ -77,7 +84,7 @@ public class FeatureMapping<S extends EObject> {
         if (!capellaFeature.getEReferenceType().isSuperTypeOf(elementType)) {
             throw new IllegalArgumentException(elementType.getName() + " is not a valid element type for " + capellaFeature.getName());
         }
-        return new FeatureMapping<>(capellaFeature, sysmlFeature, transformation, elementType, null);
+        return new FeatureMapping<>(capellaFeature, sysmlFeature, transformation, elementType, Set.of());
     }
 
     /**
@@ -94,9 +101,9 @@ public class FeatureMapping<S extends EObject> {
         return Optional.ofNullable(this.mappedReferencedElementType);
     }
 
-    /** Returns the qualified name of the library concept this mapping creates, if declared. */
-    public Optional<String> getCreatedConcept() {
-        return Optional.ofNullable(this.createdConcept);
+    /** Returns the qualified names of the library concepts this mapping can create, empty if none is declared. */
+    public Set<String> getCreatedConcepts() {
+        return this.createdConcepts;
     }
 
     public EStructuralFeature getCapellaFeature() {

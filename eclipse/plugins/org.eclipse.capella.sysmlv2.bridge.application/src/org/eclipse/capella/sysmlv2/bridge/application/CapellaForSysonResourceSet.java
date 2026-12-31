@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 
+import org.eclipse.capella.sysmlv2.bridge.mappings.Rule;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.resource.Resource;
 import org.eclipse.emf.ecore.resource.ResourceSet;
@@ -27,13 +28,17 @@ import org.eclipse.sirius.components.emf.services.JSONResourceFactory;
 import org.eclipse.syson.application.configuration.SysONDefaultLibrariesConfiguration;
 import org.eclipse.syson.application.configuration.SysONLoadDefaultLibrariesOnApplicationStartConfiguration;
 import org.eclipse.syson.sysml.ActionUsage;
+import org.eclipse.syson.sysml.Documentation;
 import org.eclipse.syson.sysml.Element;
 import org.eclipse.syson.sysml.Feature;
 import org.eclipse.syson.sysml.FeatureTyping;
+import org.eclipse.syson.sysml.LibraryPackage;
 import org.eclipse.syson.sysml.Namespace;
+import org.eclipse.syson.sysml.NamespaceImport;
 import org.eclipse.syson.sysml.OccurrenceDefinition;
 import org.eclipse.syson.sysml.Package;
 import org.eclipse.syson.sysml.PartUsage;
+import org.eclipse.syson.sysml.SysmlFactory;
 import org.eclipse.syson.sysml.SysmlPackage;
 import org.eclipse.syson.util.SysONEContentAdapter;
 import org.obeonetwork.capella.sysmlv2.transformer.arcadia.ArcadiaModelStructure;
@@ -46,6 +51,9 @@ public final class CapellaForSysonResourceSet {
 
     private static final String ARCADIA_DEFAULT_STRUCTURE_RESOURCE = "/arcadia/structure/arcadiaDefaultStructure.json";
 
+    /** The default structure only imports Arcadia and ModelingMetadata. */
+    private static final List<String> MISSING_IMPORTS = List.of("ScalarValues", "ISQ", "SI", "MeasurementReferences", "Quantities");
+
     private final ResourceSet resourceSet;
 
     private final List<EObject> arcadiaLibrary;
@@ -53,13 +61,25 @@ public final class CapellaForSysonResourceSet {
     private ArcadiaModelStructure defaultStructure;
 
     public CapellaForSysonResourceSet(String modelName) {
+        this(modelName, null);
+    }
+
+    /**
+     * Loads the Arcadia library and the default structure of a model.
+     *
+     * @param modelName
+     *            name of the model
+     * @param shortName
+     *            short name of the model, or {@code null} when it has none
+     */
+    public CapellaForSysonResourceSet(String modelName, String shortName) {
         var defaultLibrariesConfiguration = new SysONDefaultLibrariesConfiguration(
                 new SysONLoadDefaultLibrariesOnApplicationStartConfiguration());
         this.resourceSet = defaultLibrariesConfiguration.getLibrariesResourceSet();
         this.resourceSet.getPackageRegistry().put(SysmlPackage.eNS_URI, SysmlPackage.eINSTANCE);
         this.resourceSet.eAdapters().add(new SysONEContentAdapter());
         this.arcadiaLibrary = loadBundledArcadiaLibrary();
-        this.defaultStructure = loadDefaultStructure(modelName);
+        this.defaultStructure = loadDefaultStructure(modelName, shortName);
     }
 
     public ResourceSet getResourceSet() {
@@ -80,7 +100,9 @@ public final class CapellaForSysonResourceSet {
         return List.copyOf(resource.getContents());
     }
 
-    private ArcadiaModelStructure loadDefaultStructure(String modelName) {
+    /** The comment of the root gives the version of the structure of Capella for SysON, not the one of the model. */
+    @Rule("MIG-3")
+    private ArcadiaModelStructure loadDefaultStructure(String modelName, String shortName) {
         Objects.requireNonNull(modelName);
         var resource = loadJSONFile(ARCADIA_DEFAULT_STRUCTURE_RESOURCE, UUID.randomUUID().toString());
 
@@ -89,9 +111,37 @@ public final class CapellaForSysonResourceSet {
         var structure = new ArcadiaModelStructure(root, perspective(root, "OA"), perspective(root, "SA"),
                 perspective(root, "LA"), perspective(root, "PA"), perspective(root, "EPBS"));
         root.setDeclaredName(modelName);
-        root.setDeclaredShortName(null);
+        root.setDeclaredShortName(shortName);
+        root.getOwnedRelationship().removeIf(relationship -> relationship.getOwnedRelatedElement().stream().anyMatch(Documentation.class::isInstance));
+        importStandardLibraries(root);
 
         return structure;
+    }
+
+    /** Writes the imports after the ones of the default structure, in the order of the version 1.0 of the Arcadia library. */
+    @Rule("MIG-28")
+    private void importStandardLibraries(OccurrenceDefinition root) {
+        var relationships = root.getOwnedRelationship();
+        var lastImport = relationships.stream().filter(NamespaceImport.class::isInstance).reduce((first, second) -> second).orElseThrow();
+        var position = relationships.indexOf(lastImport) + 1;
+        for (var name : MISSING_IMPORTS) {
+            var libraryImport = SysmlFactory.eINSTANCE.createNamespaceImport();
+            libraryImport.setElementId(UUID.randomUUID().toString());
+            libraryImport.setImportedNamespace(standardLibrary(name));
+            relationships.add(position++, libraryImport);
+        }
+    }
+
+    private LibraryPackage standardLibrary(String name) {
+        return this.resourceSet.getResources().stream()
+                .flatMap(resource -> resource.getContents().stream())
+                .filter(Namespace.class::isInstance)
+                .flatMap(namespace -> ((Namespace) namespace).getOwnedElement().stream())
+                .filter(LibraryPackage.class::isInstance)
+                .map(LibraryPackage.class::cast)
+                .filter(library -> name.equals(library.getDeclaredName()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Standard library is missing: " + name));
     }
 
     private Resource loadJSONFile(String jsonName, String resourceId) {

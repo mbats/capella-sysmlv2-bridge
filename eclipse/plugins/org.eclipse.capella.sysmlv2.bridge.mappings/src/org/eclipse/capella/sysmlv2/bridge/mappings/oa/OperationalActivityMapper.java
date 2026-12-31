@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.eclipse.capella.model.transverse.services.CommonCreationService;
 import org.eclipse.capella.sysmlv2.bridge.mappings.ArcadiaNames;
 import org.eclipse.capella.sysmlv2.bridge.mappings.FeatureMappingCatalog;
 import org.eclipse.capella.sysmlv2.bridge.mappings.MapperUtils;
@@ -30,8 +29,6 @@ import org.polarsys.capella.core.data.oa.OperationalActivity;
  * @author Raphaël Pagé
  */
 public final class OperationalActivityMapper extends ElementMapper<OperationalActivity, ActionUsage> {
-
-    private static final CommonCreationService COMMON_CREATION_SERVICE = new CommonCreationService();
 
     public OperationalActivityMapper() {
         super(OperationalActivity.class, ArcadiaNames.FUNCTION);
@@ -50,7 +47,7 @@ public final class OperationalActivityMapper extends ElementMapper<OperationalAc
         if (MapperUtils.isArchitectureRootFunction(source)) {
             return List.of();
         }
-        return MapperUtils.creationParent(source, OperationalActivity.class).stream().toList();
+        return MapperUtils.functionParent(source).stream().toList();
     }
 
     @Override
@@ -59,11 +56,7 @@ public final class OperationalActivityMapper extends ElementMapper<OperationalAc
             return context.modelStructure().operationalAnalysis().rootFunction();
         }
 
-        var targetParent = MapperUtils.creationParent(source, OperationalActivity.class)
-                .map(parent -> MapperUtils.require(context.traceability(), parent, ActionUsage.class))
-                .orElseGet(() -> context.modelStructure().operationalAnalysis().rootFunction());
-
-        return COMMON_CREATION_SERVICE.createFunction(targetParent);
+        return MapperUtils.createFunction(source, context.modelStructure().operationalAnalysis().rootFunction(), context.traceability());
     }
 
     @Override

@@ -4,80 +4,54 @@
 :sectnums:
 :source-highlighter: highlight.js
 
-== Principle
+Each rule has a number, a line in link:rules.md[the table of rules], and a test. The code and the test carry the number, for example `@Rule("COMP-08")`: search for it to find everything about the rule.
 
-. link:rules.md[The table of rules] lists every rule with its status, its implementation and its test.
-. Each rule has a *unit test*, in `ComponentRuleTest` for components.
-. The code that implements a rule and the test that checks it both carry its number: `@Rule("COMP-08")`.
+The rules come from the mapping of the Arcadia SysML v2 library (`COMP-02`, `NODE-01`...) and from the link:migration-rules.md[migration rules] (`MIG-4`...).
 
-To find everything about a rule, search for its number in the repository.
+*Components are the reference example.* The other concepts must reach the same level.
 
-A rule comes from the *mapping* of the Arcadia SysML v2 library (`COMP-02`, `NODE-01`...) or from the link:migration-rules.md[migration rules] (`MIG-4`...).
+[#expected]
+== What Is Expected for a Concept
 
-Small Capella models with an expected SysML v2 output, then real models such as the IFE, complete the unit tests. The product already runs on every small model, but only components have unit tests and are compared for now.
-
-== Overview
-
-[cols="2,3,3",options="header"]
+[cols="3,3",options="header"]
 |===
-|Test |Question |Input
+|Expected |For components
 
-|`RuleRegistryIT`
-|Does the table list every migration rule, and match the code?
-|`doc/rules.md`, `doc/migration-rules.md` and the Java sources
+|Every rule of the concept is in link:rules.md[the table], and none is `todo`
+|`COMP-01` to `COMP-10`, `NODE-01` to `NODE-03`, `PKG-05`...
 
+|Each rule has a unit test
 |`ComponentRuleTest`
-|Does the bridge follow this rule?
-|A small Capella model created in memory
 
-|`CorpusIT`
-|Does the product transform every case, and generate the expected components?
-|The 21 cases of the migration corpus, with their expected `.sysml`
+|The generated models are compared with the expected ones, and each difference has its rule
+|`05-component` and `05-component-canonical`: only `STRUCT-13` is left
 
-|`StandaloneProductIT`
-|Is every component of a real model migrated?
-|The In-Flight Entertainment System (IFE)
+|The elements of the real models are all migrated, or reported in `transformation-instance-report.md`
+|No deviation on the IFE and the coffee machine
+
+|The choices that the rules do not settle are in link:to-validate.md[the list to validate]
+|`MIG-9`, `PKG-05`...
 |===
 
-A passing build does not mean that every rule is followed. It means that each difference is either absent or known, and listed with its rule.
+The status of a rule is:
 
-== Files
+`covered`:: the bridge follows it.
+`gap`:: the bridge does not follow it yet. The reason is in the table.
+`export`:: it only concerns the text, which SysON writes. `TextExportIT` tests it with `@Tag("MIG-12")`.
+`todo`:: nothing is done.
 
-`doc/rules.md`::
-The table of rules.
+[#rule]
+== Implement a Rule
 
-`integration-tests/src/test/resources/spec/arcadia-library-1.0.0`::
-A pinned copy of `arcadia.sysml`, needed to read the expected models. Only the tests use it. The product uses the library embedded in Capella for SysON.
+Make one commit for each rule, or small group of rules. The example is `NODE-02`: a physical component of nature Behavior is a `BehaviorComponent`.
 
-`integration-tests/src/test/resources/corpus/<case>`::
-For each case, the Capella project (`input`), the SysML v2 model it must give (`expected`) and the variants it covers (`CASE.md`).
-
-`eclipse/official-product-it/src/test/resources/known-deviations`::
-The known differences between the generated and the expected models.
-
-== Rule Tests
-
-The mapper gives the rules it implements with `@Rule`, on the method or the constant concerned:
-
-[source,java]
+. *Read the rule*, and the expected model of its case:
++
 ----
-@Rule("COMP-08")
-public static void addFunctionAllocation(Component source, Usage target, Traceability traceability) {
+part 'Mouse Firmware' : BehaviorComponent
 ----
-
-The test uses the same annotation:
-
-[source,java]
-----
-@Test
-@Rule("COMP-09")
-void subComponentsAreNestedParts() {
-    assertSame(part(CONTROLLER), part(WATCHDOG).getOwner());
-}
-----
-
-When the bridge does not follow the rule yet, `KnownGap` wraps the expected behavior:
-
+. *Write the test*. `KnownGap` makes it pass until the rule is implemented:
++
 [source,java]
 ----
 @Test
@@ -86,109 +60,106 @@ void behaviorsAreBehaviorComponents() {
     KnownGap.of("NODE-02", () -> assertEquals("Arcadia::BehaviorComponent", type(part(BEHAVIOR))));
 }
 ----
+. *Change the mapper*, with the services of Capella for SysON:
++
+[source,java]
+----
+@Rule({ "COMP-04", "NODE-01", "NODE-02", "MIG-7" })
+private static void mapNature(PhysicalComponent source, TransformationContext context) {
+----
+. *Remove what is no longer true*: `KnownGap`, and the lines of the rule in `known-deviations`. The tests fail until it is done.
+. *Update the table*: status, and links to the code and to the test. `RuleRegistryIT` gives the expected links if they are wrong.
+. *Read the report* of the case and of the IFE. A modeler must understand each message.
 
-The test passes as long as the assertion fails. Once the rule is implemented, the test fails and asks to remove `KnownGap`.
+If something blocks:
 
-Loading the SysML v2 standard libraries takes several seconds. All the variants are therefore in one source model, which is transformed once for the whole class.
+* the rule is not clear: choose, and add the choice to link:to-validate.md[the list to validate];
+* SysON is wrong: create an issue there, and give its number in the table, as for `STRUCT-13`;
+* Capella for SysON or the bridge is wrong: fix it.
 
-== Corpus Tests
+== Start a Concept
 
-The corpus has one or two cases for each section of the mapping. Its `README.md` lists them.
+For functions, for example:
 
-`CorpusIT` runs the packaged product on every case: the transformation must succeed and write one model. This does not check the content of the model.
+. Add the rules `FUNC-01` to `FUNC-05` and `FPORT-01` to `FPORT-04` to the table, as `todo`.
+. Read the expected model of `08-function-canonical`. It must be right: if it is ambiguous, the mapping of the library decides.
+. Make `CorpusIT` compare the functions, as `ComponentFacts` does for components.
+. Add an empty `known-deviations/08-function-canonical.txt` and run the test. Give a rule to each line of `deviations.txt`: this is what is left to do.
+. <<rule,Implement the rules>> one by one, in `FunctionRuleTest`.
+. Do the same with `08-function`, whose Capella model has errors on purpose.
 
-When a case has a file in `known-deviations`, which is so far true for the two `05-component` cases only, `CorpusIT` also:
+== Tests
 
-. reads the expected `.sysml` with the SysON parser, and the generated XMI;
-. describes the components of both models as lines of text (`ComponentFacts`);
-. compares the differences with the known deviations.
+[cols="2,4",options="header"]
+|===
+|Test |Checks
 
-The lines give the type, parents, `isActor` and `isHuman` flags, performed functions, realizations and packages:
+|`RuleRegistryIT`
+|The table has every migration rule, and matches the code.
+
+|`*RuleTest`
+|The bridge follows each rule, on a small model created in memory. This model is transformed once for the whole class, because loading the libraries is slow.
+
+|`CorpusIT`
+|The product transforms the 21 cases of the corpus. The cases with a file in `known-deviations` are compared with their expected model.
+
+|`StandaloneProductIT`, `ReferenceModelIT`
+|Each component of the IFE, and of the models in `integration-tests/src/test/resources/models`, gives one component with the same name, parent, flags and type.
+
+|`TextExportIT`
+|The export of SysON follows the rules on the text.
+|===
+
+=== Known Deviations
+
+`CorpusIT` describes the expected and the generated models as lines of text, without comments, order or identifiers. A known deviation is a difference between them, after its rule:
 
 ----
-component Physical Architecture / Structure / Physical System / Mouse PCB : NodeComponent
-isActor Logical Architecture / Structure / Computer User
+NODE-02 missing component Physical Architecture / Structure / Physical System / Mouse Firmware : BehaviorComponent
+NODE-02 unexpected component Physical Architecture / Structure / Physical System / Mouse Firmware : Component
 ----
 
-Comments, order, identifiers and the way references are written do not matter. The EPBS is not compared, because the library embedded in Capella for SysON does not define `ConfigurationItem` yet.
+The test fails when a difference appears or disappears. The current ones are in `eclipse/official-product-it/target/runtime/<case>/deviations.txt`. The EPBS is not compared: the library of Capella for SysON does not have it yet.
 
-Each known deviation starts with the rule that explains it:
+=== Reference Output
 
-----
-NODE-01 missing component Physical Architecture / Structure / Physical System / Mouse PCB : NodeComponent
-NODE-01 unexpected component Physical Architecture / Structure / Physical System / Mouse PCB : Component
-----
+`reference-output` has the exact text generated today for `05-component-canonical`, to see every change of the output. When a change is expected, review it, then replace the file with `eclipse/official-product-it/target/runtime/<case>/<case>.sysml`.
 
-The test fails when a deviation appears, and also when a known one disappears. The current differences are written, without their rule, to `eclipse/official-product-it/target/runtime/<case>/deviations.txt`.
+=== Run the Tests
 
-== Real Models
-
-A real model has no expected file. `ReferenceModelComponents` compares the generated model with the Capella source file, using the Capella identifiers kept in `aliasIds`. Each Capella component must give exactly one component, with the same name, parent component and flags. Differences of type are counted by rule in `known-deviations/ife.txt`.
-
-This check does not cover performed functions, realizations or packages.
-
-== Common Tasks
-
-=== Implement a Rule
-
-. Write the test in `ComponentRuleTest`, with `@Rule`, if there is none yet.
-. Change the mapper, and add `@Rule` to the method that implements the rule.
-. If the rule was a `gap`, remove `KnownGap` from its test and the matching lines from `known-deviations`.
-. Update the line of the rule in `doc/rules.md`: status `covered`, and links to the implementation and to the test. `RuleRegistryIT` gives the expected links if they are wrong.
-
-=== Add a Rule Without Implementing It
-
-Add its line to `doc/rules.md` with the status `todo`. To describe the expected behavior already, write its test with `KnownGap` and use the status `gap`.
-
-=== Add a Case
-
-. Copy the case to the `corpus` directory: `CorpusIT` transforms it.
-. To compare its components with the expected ones, add an empty file `known-deviations/<case>.txt`.
-. Run the test, then review each line of `deviations.txt`. Give it a rule and copy it to the known deviations, or fix the bridge.
-
-IMPORTANT: Review the expected model first. A wrong expected model makes the bridge wrong. When it is ambiguous, the mapping of the library decides.
-
-=== Add a Real Model
-
-. Check that the model can be published in this repository.
-. Add it to `integration-tests/src/test/resources/models`, and run the product on it as `StandaloneProductIT` does for the IFE.
-. Check its components with `ReferenceModelComponents`, and list the known differences in `known-deviations/<model>.txt`.
-. When the model shows a problem that no small case covers, add the variant to `ComponentRuleTest` or to a case.
-
-=== Cover Another Concept
-
-For functions, for example, add their mapping rules to `doc/rules.md`, a `FunctionRuleTest`, and the facts to compare in `CorpusIT`. The cases of the corpus are already there.
-
-=== Update the Specification
-
-Replace `arcadia.sysml` in `spec`, and update the commit in its `README.md` and in `doc/rules.md`. Compare the mapping rules of `doc/rules.md` with the mapping of the library, then run the tests.
-
-== Running the Tests
-
-The tests are part of the standard build:
+All the tests:
 
 [source,bash]
 ----
 mvn -Pcapella-product-7.1.0 clean verify
 ----
 
-To run only the rule tests and the registry test:
+The rule tests and the table only, in about 5 minutes:
 
 [source,bash]
 ----
 mvn -Pcapella-product-7.1.0 \
   -pl integration-tests,eclipse/target-platform-7.1.0,eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings,eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.application,eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests \
   -am -DfailIfNoTests=false \
-  -Dtest=ComponentRuleTest -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dtest='*RuleTest' -Dsurefire.failIfNoSpecifiedTests=false \
   -Dit.test=RuleRegistryIT -Dfailsafe.failIfNoSpecifiedTests=false \
   verify
 ----
 
-To run only the product tests, once the product is built:
+The product tests only. They run the packaged product, so build it again after a change in a mapper:
 
 [source,bash]
 ----
 mvn -Pcapella-product-7.1.0 -pl eclipse/official-product-it verify
 ----
 
-After a change in a mapper, build the product again first: these tests run the packaged product.
+== Other Tasks
+
+Add a case::
+Copy it to `integration-tests/src/test/resources/corpus`.
+
+Add a real model::
+Check that its license allows its publication here, and migrate it to the version of Capella of the bridge. Add `models/<model>/input/<model>.zip` with its license, a line in `models/README.md`, and a file `known-deviations/<model>.txt`, even empty.
+
+Update the library of the tests::
+Replace `arcadia.sysml` in `integration-tests/src/test/resources/spec`, and the commit in its `README.md` and in `rules.md`. Only the tests use this copy: the product uses the library of Capella for SysON.

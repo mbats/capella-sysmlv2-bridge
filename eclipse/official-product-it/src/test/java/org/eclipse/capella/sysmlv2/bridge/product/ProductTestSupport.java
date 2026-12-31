@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
@@ -36,7 +37,7 @@ final class ProductTestSupport {
     }
 
     /** Transforms a Capella archive with the packaged product, in its own process. */
-    static ProcessResult transform(Path archive, Path output) throws Exception {
+    static ProcessResult transform(Path archive, Path output, String... options) throws Exception {
         var windows = System.getProperty("os.name").startsWith("Windows");
         var productProperty = windows ? "bridge.product.windows.directory" : "bridge.product.unix.directory";
         var product = Path.of(System.getProperty(productProperty)).toAbsolutePath();
@@ -52,9 +53,11 @@ final class ProductTestSupport {
         assertTrue(executable.toFile().setExecutable(true) || Files.isExecutable(executable),
                 "Cannot make standalone launcher executable: " + executable);
 
-        return run(output.resolveSibling(output.getFileName() + ".log"), List.of(
+        var command = new ArrayList<>(List.of(
                 executable.toString(), "-vm", javaExecutable().toString(), "--launcher.suppressErrors", "-nosplash",
                 "-consolelog", archive.toAbsolutePath().toString(), output.toString()));
+        command.addAll(List.of(options));
+        return run(output.resolveSibling(output.getFileName() + ".log"), command);
     }
 
     /** Returns the only model generated in an output directory. */

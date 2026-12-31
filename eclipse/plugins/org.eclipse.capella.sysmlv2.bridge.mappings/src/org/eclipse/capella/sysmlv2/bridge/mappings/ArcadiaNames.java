@@ -66,6 +66,10 @@ public final class ArcadiaNames {
 
     public static final String COMPONENT = ARCADIA_PREFIX + CommonQueryService.ARCADIA_COMPONENT;
 
+    public static final String NODE_COMPONENT = ARCADIA_PREFIX + CommonQueryService.ARCADIA_NODE_COMPONENT;
+
+    public static final String BEHAVIOR_COMPONENT = ARCADIA_PREFIX + CommonQueryService.ARCADIA_BEHAVIOR_COMPONENT;
+
     public static final String COMPONENT_IS_ACTOR = COMPONENT + PATH_SEPARATOR + CommonQueryService.ARCADIA_IS_ACTOR;
 
     public static final String COMPONENT_IS_HUMAN = COMPONENT + PATH_SEPARATOR + CommonQueryService.ARCADIA_IS_HUMAN;

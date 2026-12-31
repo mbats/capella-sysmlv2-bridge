@@ -59,7 +59,7 @@ import org.polarsys.capella.core.data.la.LogicalComponent;
 class ApplicationServicesTest {
 
     @Test
-    void logsSkippedChainWarningOnceWithoutFailingTransformation(@TempDir Path outputDirectory) throws IOException {
+    void logsEmptyChainWarningOnceWithoutFailingTransformation(@TempDir Path outputDirectory) throws IOException {
         var component = LaFactory.eINSTANCE.createLogicalComponent();
         var architecture = logicalArchitectureContaining(component);
         var functions = LaFactory.eINSTANCE.createLogicalFunctionPkg();
@@ -97,8 +97,8 @@ class ApplicationServicesTest {
             var transformation = ModelTransformationUtils.transform(architecture, "Warnings");
             assertTrue(transformation.result().diagnostics().stream()
                     .noneMatch(diagnostic -> diagnostic.severity() == DiagnosticSeverity.ERROR));
-            assertTrue(transformation.result().traceability().isSkipped(chain));
-            assertTrue(transformation.result().traceability().isSkipped(realization));
+            assertTrue(transformation.result().traceability().lookupTarget(chain).isPresent());
+            assertFalse(transformation.result().traceability().isMapped(realization));
             var input = Files.writeString(outputDirectory.resolve("input.zip"), "input archive");
             TransformationReportingUtils.generate(transformation, new TransformationRequest(input, outputDirectory), Instant.now());
             assertEquals(1, records.stream().filter(logRecord -> logRecord.getLevel() == Level.WARNING
@@ -193,16 +193,18 @@ class ApplicationServicesTest {
         assertTrue(instanceReport.contains("### Logical\n"));
         assertTrue(instanceReport.contains("| Structure | LogicalComponent | 1 | 1 (100.00%) |"));
         assertTrue(instanceReport.contains("### Library Usage"));
-        assertTrue(instanceReport.contains("Distinct mapper-covered Arcadia definitions used: **3/11 (27.27%)**"), instanceReport);
+        assertTrue(instanceReport.contains("Distinct mapper-covered Arcadia definitions used: **3/13 (23.08%)**"), instanceReport);
         assertTrue(instanceReport.contains("#### Mapper-covered Arcadia definitions not used"));
-        assertTrue(coverageReport.contains("Implemented Arcadia definitions: **11/64 (17.19%)**"), coverageReport);
-        assertTrue(coverageReport.contains("Implemented: 11, explicit non-mappings: 3, not implemented: 50"), coverageReport);
+        assertTrue(coverageReport.contains("Implemented Arcadia definitions: **13/64 (20.31%)**"), coverageReport);
+        assertTrue(coverageReport.contains("Implemented: 13, explicit non-mappings: 3, not implemented: 48"), coverageReport);
         assertTrue(coverageReport.contains("#### Implemented"));
         assertTrue(coverageReport.contains("#### Not implemented\n\n- Arcadia::'Activity Scenario'\n"));
         assertTrue(coverageReport.contains("- Arcadia::Matrix\n"));
         var notImplemented = coverageReport.substring(coverageReport.indexOf("#### Not implemented"));
         assertFalse(notImplemented.contains("- Arcadia::ExchangeAllocation\n"));
         assertFalse(notImplemented.contains("- Arcadia::Realization\n"));
+        assertFalse(notImplemented.contains("- Arcadia::NodeComponent\n"));
+        assertFalse(notImplemented.contains("- Arcadia::BehaviorComponent\n"));
         assertTrue(coverageReport.contains("#### Explicit non-mappings"));
         assertTrue(coverageReport.contains("- Arcadia::NewConcept\n"));
         assertFalse(coverageReport.contains("#### Candidates"));

@@ -20,12 +20,12 @@ import static org.eclipse.capella.model.transverse.services.CommonQueryService.P
 
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.eclipse.capella.model.transverse.services.CommonQueryService;
 import org.eclipse.capella.model.transverse.services.CommonUpdateService;
 import org.eclipse.syson.sysml.Element;
-import org.eclipse.syson.sysml.Feature;
 import org.eclipse.syson.sysml.Usage;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.DocumentingMapping;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.FeatureMapping;
@@ -40,7 +40,6 @@ import org.polarsys.capella.core.data.cs.CsPackage;
 import org.polarsys.capella.core.data.fa.AbstractFunction;
 import org.polarsys.capella.core.data.fa.FaPackage;
 import org.polarsys.capella.core.data.information.InformationPackage;
-import org.polarsys.capella.core.data.information.Port;
 
 /**
  * Factory methods for the {@link FeatureMapping} declarations shared by the different Capella element mappers.
@@ -48,6 +47,8 @@ import org.polarsys.capella.core.data.information.Port;
  * @author Raphaël Pagé
  */
 public final class FeatureMappingCatalog {
+
+    private static final CommonQueryService COMMON_QUERY_SERVICE = new CommonQueryService();
 
     private static final CommonUpdateService COMMON_UPDATE_SERVICE = new CommonUpdateService();
 
@@ -67,6 +68,14 @@ public final class FeatureMappingCatalog {
             CapellacorePackage.Literals.GENERALIZABLE_ELEMENT__SUPER.getName(),
             CapellacorePackage.Literals.GENERALIZABLE_ELEMENT__SUB.getName());
 
+    /** The realizations of ports are not written: see {@link MapperUtils#reportPortRealizations}. */
+    @Rule("MIG-54")
+    public static final Set<String> PORT_IGNORED_FEATURES = Stream.concat(ARCADIA_ELEMENT_IGNORED_FEATURES.stream(), Stream.of(
+            InformationPackage.Literals.PORT__OWNED_PORT_REALIZATIONS.getName(),
+            InformationPackage.Literals.PORT__OUTGOING_PORT_REALIZATIONS.getName(),
+            InformationPackage.Literals.PORT__INCOMING_PORT_REALIZATIONS.getName()))
+            .collect(Collectors.toUnmodifiableSet());
+
     private FeatureMappingCatalog() {
         /* This utility class should not be instantiated */
     }
@@ -81,7 +90,7 @@ public final class FeatureMappingCatalog {
     @Rule({ "ELEM-02", "MIG-1" })
     public static <S extends NamedElement> List<FeatureMapping<S>> getArcadiaElementMappings() {
         var name = new FeatureMapping<S>(ModellingcorePackage.Literals.ABSTRACT_NAMED_ELEMENT__NAME, SysmlNames.DECLARED_NAME,
-                (source, context) -> MapperUtils.require(context.traceability(), source, Element.class).setDeclaredName(source.getName()));
+                UniqueNames::map);
         return Stream.concat(Stream.of(name), FeatureMappingCatalog.<S> getArcadiaElementMetadataMappings().stream()).toList();
     }
 
@@ -95,28 +104,17 @@ public final class FeatureMappingCatalog {
     public static <S extends CapellaElement> List<FeatureMapping<S>> getArcadiaElementMetadataMappings() {
         return List.of(
                 new FeatureMapping<>(CapellacorePackage.Literals.CAPELLA_ELEMENT__DESCRIPTION, SysmlNames.DESCRIPTION,
-                        (source, context) -> COMMON_UPDATE_SERVICE.setElementDescription(MapperUtils.require(context.traceability(), source, Element.class), source.getDescription())),
-                new FeatureMapping<>(CapellacorePackage.Literals.CAPELLA_ELEMENT__STATUS, ArcadiaNames.STATUS, FeatureMappingCatalog::mapStatus),
+                        FeatureMappingCatalog::mapDescription),
+                new FeatureMapping<>(CapellacorePackage.Literals.CAPELLA_ELEMENT__STATUS, ArcadiaNames.STATUS, ProgressStatuses::map),
                 new FeatureMapping<>(ModellingcorePackage.Literals.MODEL_ELEMENT__ID, SysmlNames.ALIAS_ID,
                         (source, context) -> MapperUtils.require(context.traceability(), source, Element.class).getAliasIds().add(source.getId())));
     }
 
-    private static void mapStatus(CapellaElement source, TransformationContext context) {
-        if (source.getStatus() == null) {
-            return;
-        }
-        var status = switch (source.getStatus().getName()) {
-            case "DRAFT" -> "tbd";
-            case "TO BE REVIEWED" -> "tbr";
-            case "TO BE DISCUSSED" -> "tbc";
-            case "REWORK NECESSARY", "UNDER REWORK" -> "open";
-            case "REVIEWED" -> "done";
-            case null, default -> null;
-        };
-        if (status == null) {
-            context.diagnostics().addWarning(source, "Unable to map custom progress status: " + EObjectUtils.describe(source.getStatus()));
-        } else {
-            COMMON_UPDATE_SERVICE.setStatusKind(MapperUtils.require(context.traceability(), source, Feature.class), status);
+    /** Writes nothing when there is no description, rather than an empty documentation. */
+    private static void mapDescription(CapellaElement source, TransformationContext context) {
+        var description = source.getDescription();
+        if (description != null && !description.isBlank()) {
+            COMMON_UPDATE_SERVICE.setElementDescription(MapperUtils.require(context.traceability(), source, Element.class), description);
         }
     }
 
@@ -138,23 +136,6 @@ public final class FeatureMappingCatalog {
     }
 
     /**
-     * Creates the realization features mapped for Arcadia port.
-     *
-     * @param <S>
-     *            the mapped Capella function type
-     * @return the feature mappings
-     */
-    public static <S extends Port> List<FeatureMapping<S>> getPortRealizationMappings() {
-        return List.of(
-                new FeatureMapping<>(InformationPackage.Literals.PORT__OWNED_PORT_REALIZATIONS,
-                        ARCADIA_PREFIX + ARCADIA_REALIZATION + PATH_SEPARATOR + ARCADIA_REALIZED, ARCADIA_PREFIX + ARCADIA_REALIZATION,
-                        (S source, TransformationContext context) -> MapperUtils.mapRealizationLinks(source.getOwnedPortRealizations(),
-                                context.traceability())),
-                new DocumentingMapping<>(InformationPackage.Literals.PORT__OUTGOING_PORT_REALIZATIONS, ARCADIA_PREFIX + ARCADIA_REALIZATION + PATH_SEPARATOR + ARCADIA_REALIZED),
-                new DocumentingMapping<>(InformationPackage.Literals.PORT__INCOMING_PORT_REALIZATIONS, ARCADIA_PREFIX + ARCADIA_REALIZATION + PATH_SEPARATOR + ARCADIA_REALIZING));
-    }
-
-    /**
      * Creates the features commonly mapped for Arcadia components.
      *
      * @param <S>
@@ -167,20 +148,44 @@ public final class FeatureMappingCatalog {
     public static <S extends Component> List<FeatureMapping<S>> getComponentMappings() {
         return List.of(
                 new FeatureMapping<>(FaPackage.Literals.ABSTRACT_FUNCTIONAL_BLOCK__OWNED_FUNCTIONAL_ALLOCATION, ArcadiaNames.COMPONENT_ALLOCATED_FUNCTIONS,
-                        (source, context) -> MapperUtils.addFunctionAllocation(source, MapperUtils.require(context.traceability(), source, Usage.class), context.traceability())),
+                        (source, context) -> MapperUtils.addFunctionAllocation(source, MapperUtils.require(context.traceability(), source, Usage.class), context)),
                 new FeatureMapping<>(CsPackage.Literals.COMPONENT__OWNED_COMPONENT_REALIZATIONS,
                         ARCADIA_PREFIX + ARCADIA_REALIZATION + PATH_SEPARATOR + ARCADIA_REALIZED, ARCADIA_PREFIX + ARCADIA_REALIZATION,
                         (source, context) -> MapperUtils.mapRealizationLinks(source.getOwnedComponentRealizations(), context.traceability())),
                 new DocumentingMapping<>(CsPackage.Literals.COMPONENT__REALIZED_COMPONENTS, ARCADIA_PREFIX + ARCADIA_REALIZATION + PATH_SEPARATOR + ARCADIA_REALIZED),
                 new DocumentingMapping<>(CsPackage.Literals.COMPONENT__REALIZING_COMPONENTS, ARCADIA_PREFIX + ARCADIA_REALIZATION + PATH_SEPARATOR + ARCADIA_REALIZING),
                 new FeatureMapping<>(CsPackage.Literals.COMPONENT__ACTOR, ArcadiaNames.COMPONENT_IS_ACTOR,
-                        (source, context) -> COMMON_UPDATE_SERVICE.setBooleanAttribute(MapperUtils.require(context.traceability(), source, Usage.class), ArcadiaNames.COMPONENT,
-                                CommonQueryService.ARCADIA_IS_ACTOR,
-                                source.isActor())),
+                        (source, context) -> setFlag(source, CommonQueryService.ARCADIA_IS_ACTOR, source.isActor(), context)),
                 new FeatureMapping<>(CsPackage.Literals.COMPONENT__HUMAN, ArcadiaNames.COMPONENT_IS_HUMAN,
-                        (source, context) -> COMMON_UPDATE_SERVICE.setBooleanAttribute(MapperUtils.require(context.traceability(), source, Usage.class), ArcadiaNames.COMPONENT,
-                                CommonQueryService.ARCADIA_IS_HUMAN,
-                                source.isHuman())));
+                        FeatureMappingCatalog::mapHuman),
+                new FeatureMapping<>(CsPackage.Literals.COMPONENT__REPRESENTING_PARTS, SysmlNames.OWNED_RELATIONSHIP, FeatureMappingCatalog::reportSeveralParts));
+    }
+
+    @Rule("MIG-52")
+    private static void mapHuman(Component source, TransformationContext context) {
+        setFlag(source, CommonQueryService.ARCADIA_IS_HUMAN, source.isHuman(), context);
+        if (source.isHuman() && source.eContents().stream().anyMatch(Component.class::isInstance)) {
+            context.diagnostics().addWarning(source, "Human component with sub-components, which is invalid in Capella: it is migrated as it is");
+        }
+    }
+
+    /** The component is written once, whatever the number of its parts. */
+    @Rule("MIG-6")
+    private static void reportSeveralParts(Component source, TransformationContext context) {
+        var parts = source.getRepresentingParts();
+        if (parts.size() > 1) {
+            var written = parts.stream().filter(part -> part.eContainer() == source.eContainer()).findFirst().orElse(parts.getFirst());
+            context.diagnostics().addWarning(source, "Component used by " + parts.size() + " parts: it is written once, without "
+                    + parts.stream().filter(part -> part != written).map(EObjectUtils::describe).collect(Collectors.joining(", ")));
+        }
+    }
+
+    /** Does not write false, which is the default value, unless the target already has a value to replace. */
+    private static void setFlag(Component source, String flag, boolean value, TransformationContext context) {
+        var target = MapperUtils.require(context.traceability(), source, Usage.class);
+        if (value || COMMON_QUERY_SERVICE.getFeatureReferenceExpression(target, flag).isPresent()) {
+            COMMON_UPDATE_SERVICE.setBooleanAttribute(target, ArcadiaNames.COMPONENT, flag, value);
+        }
     }
 
 }

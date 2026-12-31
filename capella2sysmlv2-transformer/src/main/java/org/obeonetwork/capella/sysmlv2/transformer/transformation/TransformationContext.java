@@ -27,14 +27,29 @@ public final class TransformationContext {
 
     private final ArcadiaModelStructure modelStructure;
 
+    private final boolean keepNames;
+
     /**
-     * Creates a context for a model structure.
+     * Creates a context for a model structure, where the elements whose name is not unique are renamed.
      *
      * @param modelStructure
      *            generated Arcadia structure shared by the mappers
      */
     public TransformationContext(ArcadiaModelStructure modelStructure) {
+        this(modelStructure, false);
+    }
+
+    /**
+     * Creates a context for a model structure.
+     *
+     * @param modelStructure
+     *            generated Arcadia structure shared by the mappers
+     * @param keepNames
+     *            whether the Capella names are kept even when they are not unique
+     */
+    public TransformationContext(ArcadiaModelStructure modelStructure, boolean keepNames) {
         this.modelStructure = java.util.Objects.requireNonNull(modelStructure, "modelStructure must not be null");
+        this.keepNames = keepNames;
     }
 
     /**
@@ -62,5 +77,14 @@ public final class TransformationContext {
      */
     public ArcadiaModelStructure modelStructure() {
         return modelStructure;
+    }
+
+    /**
+     * Returns whether the Capella names are kept even when they are not unique.
+     *
+     * @return {@code true} to keep the names, {@code false} to rename the elements
+     */
+    public boolean keepNames() {
+        return keepNames;
     }
 }

@@ -32,7 +32,7 @@ class FeatureMappingTest {
         mapping.transform(source, context);
 
         assertThat(transformed).isTrue();
-        assertThat(mapping.getCreatedConcept()).isEmpty();
+        assertThat(mapping.getCreatedConcepts()).isEmpty();
     }
 
     @Test
@@ -46,6 +46,6 @@ class FeatureMappingTest {
         mapping.transform(source, context);
 
         assertThat(transformed).isTrue();
-        assertThat(mapping.getCreatedConcept()).contains("Arcadia::Realization");
+        assertThat(mapping.getCreatedConcepts()).containsExactly("Arcadia::Realization");
     }
 }

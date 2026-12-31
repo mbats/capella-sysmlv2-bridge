@@ -58,7 +58,7 @@ public final class SystemComponentMapper extends ElementMapper<SystemComponent, 
         if (MapperUtils.isArchitectureRootComponent(source)) {
             return List.of();
         }
-        return MapperUtils.creationParent(source, SystemComponent.class).stream().toList();
+        return MapperUtils.componentDependencies(source, SystemComponent.class);
     }
 
     @Rule({ "COMP-01", "COMP-09", "STRUCT-12" })
@@ -78,10 +78,8 @@ public final class SystemComponentMapper extends ElementMapper<SystemComponent, 
             parent = context.modelStructure().systemAnalysis().systemPart().orElseThrow();
         }
 
-        if (source.isActor()) {
-            return saMutationService.createActorSA(parent);
-        }
-        return commonCreationService.createComponent(parent);
+        var target = source.isActor() ? saMutationService.createActorSA(parent) : commonCreationService.createComponent(parent);
+        return MapperUtils.moveToPackage(source, target, context.traceability());
     }
 
     @Override
