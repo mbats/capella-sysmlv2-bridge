@@ -61,6 +61,8 @@ final class SysmlModels {
             try (InputStream input = SysmlModels.class.getResourceAsStream("/arcadia/library/arcadia.json")) {
                 this.productLibrary.load(input, Map.of());
             }
+            // The export writes an identifier instead of a name when a reference of the library is not resolved.
+            this.productLibrary.getAllContents().forEachRemaining(SysmlModels::resolveStoredReferences);
             this.resourceSet.getResources().remove(this.productLibrary);
         } catch (IOException exception) {
             throw new IllegalStateException(exception);

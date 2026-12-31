@@ -34,6 +34,10 @@ Small Capella models with an expected SysML v2 output, then real models such as 
 |Does the product transform every case, and generate the expected components?
 |The 21 cases of the migration corpus, with their expected `.sysml`
 
+|`TextExportIT`
+|Does the textual export of SysON follow the rules on the notation?
+|Small SysML v2 texts, read then exported
+
 |`StandaloneProductIT`
 |Is every component of a real model migrated?
 |The In-Flight Entertainment System (IFE)
@@ -91,6 +95,8 @@ void behaviorsAreBehaviorComponents() {
 ----
 
 The test passes as long as the assertion fails. Once the rule is implemented, the test fails and asks to remove `KnownGap`.
+
+Some rules only concern the textual notation (Annex A of the link:migration-rules.md[migration rules]). The bridge has nothing to do for them, because SysON writes the text. Their status is `export`, and `TextExportIT` tests them. This module does not have the `@Rule` annotation: its tests use `@Tag("MIG-12")`.
 
 Loading the SysML v2 standard libraries takes several seconds. All the variants are therefore in one source model, which is transformed once for the whole class.
 
