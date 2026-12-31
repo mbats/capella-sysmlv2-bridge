@@ -86,7 +86,7 @@ They are described in [Capella to SysML v2 migration rules](migration-rules.md).
 | MIG-25 | todo | Property typed by a class with an unset aggregation kind | - | - |
 | MIG-26 | todo | Property or exchange item element without type | - | - |
 | MIG-27 | todo | Domain elements of the Operational Analysis | - | - |
-| MIG-28 | todo | Standard libraries | - | - |
+| MIG-28 | covered | Standard libraries: imported at the top of the model, whether used or not | [CapellaForSysonResourceSet](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.application/src/org/eclipse/capella/sysmlv2/bridge/application/CapellaForSysonResourceSet.java) | [ModelRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/ModelRuleTest.java) |
 | MIG-29 | todo | Names of the ends of an association | - | - |
 | MIG-30 | todo | Return parameter of an operation | - | - |
 | MIG-31 | todo | Property or association role without name | - | - |
@@ -129,16 +129,16 @@ They are described in [Capella to SysML v2 migration rules](migration-rules.md).
 | MIG-68 | todo | Numeric type whose `kind` and `discrete` contradict each other | - | - |
 | MIG-69 | todo | Fork, join, terminate, entry and exit points | - | - |
 | MIG-70 | todo | Project-specific progress statuses. `TODO` is translated and the unknown statuses are reported, but the table of statuses cannot be set by the user | [ProgressStatuses](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/ProgressStatuses.java) | - |
-| MIG-71 | todo | Interface, data and capability packages owned by a component. Moving the content of the packages owned by a component depends on interfaces and data | - | - |
+| MIG-71 | gap | Interface, data and capability packages owned by a component. Their exchange items and capabilities are moved, and the lost visibility is reported. The interfaces and the data are not migrated yet | [NotTranslated](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/NotTranslated.java) | [NotTranslatedRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/NotTranslatedRuleTest.java) |
 | MIG-72 | covered | Direction of realizations | [MapperUtils](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/MapperUtils.java) | [FunctionRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/FunctionRuleTest.java) |
-| MIG-73 | todo | Transition traces. Report entry of the transition traces, to specify with the report | - | - |
+| MIG-73 | covered | Transition traces: one information in the report for each element, with the key values | [NotTranslated](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/NotTranslated.java) | [NotTranslatedRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/NotTranslatedRuleTest.java) |
 | MIG-74 | todo | Property values | - | - |
 | MIG-75 | todo | Exchange categories | - | - |
 | MIG-76 | gap | Delegation. The losses are reported, but the exchange items of a port are not added to the other port | [ComponentExchangeMapper](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/fa/ComponentExchangeMapper.java), [Delegations](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/fa/Delegations.java) | [ComponentExchangeRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/ComponentExchangeRuleTest.java) |
 | MIG-77 | todo | Units | - | - |
 | MIG-78 | todo | Report entries for data, modes and states, scenarios and other sections | - | - |
 | MIG-79 | todo | Non-navigable association role named like a property | - | - |
-| MIG-80 | todo | Residual attributes of the Capella metamodel. Report entry of the residual attributes, to specify with the report | - | - |
+| MIG-80 | covered | Residual attributes of the Capella metamodel: reported with their element when they do not have their default value | [NotTranslated](../eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings/src/org/eclipse/capella/sysmlv2/bridge/mappings/NotTranslated.java) | [NotTranslatedRuleTest](../eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests/src/org/eclipse/capella/sysmlv2/bridge/mappings/tests/NotTranslatedRuleTest.java) |
 | MIG-81 | todo | Constraint attached to an element | - | - |
 | MIG-82 | todo | Free text where SysML v2 expects an expression | - | - |
 | MIG-83 | todo | Replicable elements (REC/RPL) | - | - |

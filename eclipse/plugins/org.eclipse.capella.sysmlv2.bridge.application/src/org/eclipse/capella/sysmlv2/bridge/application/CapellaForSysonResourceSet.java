@@ -32,10 +32,13 @@ import org.eclipse.syson.sysml.Documentation;
 import org.eclipse.syson.sysml.Element;
 import org.eclipse.syson.sysml.Feature;
 import org.eclipse.syson.sysml.FeatureTyping;
+import org.eclipse.syson.sysml.LibraryPackage;
 import org.eclipse.syson.sysml.Namespace;
+import org.eclipse.syson.sysml.NamespaceImport;
 import org.eclipse.syson.sysml.OccurrenceDefinition;
 import org.eclipse.syson.sysml.Package;
 import org.eclipse.syson.sysml.PartUsage;
+import org.eclipse.syson.sysml.SysmlFactory;
 import org.eclipse.syson.sysml.SysmlPackage;
 import org.eclipse.syson.util.SysONEContentAdapter;
 import org.obeonetwork.capella.sysmlv2.transformer.arcadia.ArcadiaModelStructure;
@@ -47,6 +50,9 @@ public final class CapellaForSysonResourceSet {
     private static final String ARCADIA_LIBRARY_ID = "0fbf595a-7e8d-3814-a11b-12ba3223e7f7";
 
     private static final String ARCADIA_DEFAULT_STRUCTURE_RESOURCE = "/arcadia/structure/arcadiaDefaultStructure.json";
+
+    /** The default structure only imports Arcadia and ModelingMetadata. */
+    private static final List<String> MISSING_IMPORTS = List.of("ScalarValues", "ISQ", "SI", "MeasurementReferences", "Quantities");
 
     private final ResourceSet resourceSet;
 
@@ -107,8 +113,35 @@ public final class CapellaForSysonResourceSet {
         root.setDeclaredName(modelName);
         root.setDeclaredShortName(shortName);
         root.getOwnedRelationship().removeIf(relationship -> relationship.getOwnedRelatedElement().stream().anyMatch(Documentation.class::isInstance));
+        importStandardLibraries(root);
 
         return structure;
+    }
+
+    /** Writes the imports after the ones of the default structure, in the order of the version 1.0 of the Arcadia library. */
+    @Rule("MIG-28")
+    private void importStandardLibraries(OccurrenceDefinition root) {
+        var relationships = root.getOwnedRelationship();
+        var lastImport = relationships.stream().filter(NamespaceImport.class::isInstance).reduce((first, second) -> second).orElseThrow();
+        var position = relationships.indexOf(lastImport) + 1;
+        for (var name : MISSING_IMPORTS) {
+            var libraryImport = SysmlFactory.eINSTANCE.createNamespaceImport();
+            libraryImport.setElementId(UUID.randomUUID().toString());
+            libraryImport.setImportedNamespace(standardLibrary(name));
+            relationships.add(position++, libraryImport);
+        }
+    }
+
+    private LibraryPackage standardLibrary(String name) {
+        return this.resourceSet.getResources().stream()
+                .flatMap(resource -> resource.getContents().stream())
+                .filter(Namespace.class::isInstance)
+                .flatMap(namespace -> ((Namespace) namespace).getOwnedElement().stream())
+                .filter(LibraryPackage.class::isInstance)
+                .map(LibraryPackage.class::cast)
+                .filter(library -> name.equals(library.getDeclaredName()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Standard library is missing: " + name));
     }
 
     private Resource loadJSONFile(String jsonName, String resourceId) {

@@ -19,10 +19,17 @@ The rules do not say what to do in these cases, or the bridge does something dif
 - [ ] `CE-08`: a delegation is one binding between the two ports, and not one for each exchange item, until the bridge uses version 1.0 of the library.
 - [ ] `MIG-76`: a realization from or to a delegation is not written, because a binding cannot be realized. It is not reported either.
 - [ ] `MIG-54`: the rule is about function ports. The realizations of component ports are not written either, but reported, as in the expected model of `12-component-exchange` and in `REAL-07`.
+- [ ] `MIG-54`: the IFE has 219 ports with a realization, so 219 warnings in the report. Is one warning for each port useful, or is a summary enough?
+- [ ] `MIG-71`: a package owned by a component is reported once, and not each element that it contains. An empty package is not reported.
+- [ ] `MIG-73`: the transition traces are reported as information, and not as warnings, with one entry for each element that contains some. The IFE has 464 traces, in 62 entries. Is this list useful, or is a summary enough?
+- [ ] `MIG-73`: the rule says that the identifiers of the component and of its part are both kept (`ELEM-10`). The bridge only keeps the one of the component. Is the one of the part needed?
+- [ ] `MIG-80`: the report gives the names of the attributes, without their values.
+- [ ] `MIG-28`: the model also imports `KerML::Core::FeatureDirectionKind`, as the default structure of Capella for SysON does. The expected models do not have this import.
 - [ ] `COMP-08`: a performed function is written `perform a::b`, where the expected models have `perform a.b`, until [syson#2541](https://github.com/eclipse-syson/syson/issues/2541) is closed.
 
 ## With the maintainer of the bridge
 
+- [ ] What is not translated by decision has no mapper. The `NotTranslated` class reports it after the transformation, from `ModelTransformationUtils` (`MIG-71`, `MIG-73`, `MIG-80`).
 - [ ] The engine has a new method, `Traceability.lookupSource`, and a new setting, `keepNames`, set by the `--keep-names` option of the command line (`MIG-53`).
 - [ ] A `FeatureMapping` can declare several created concepts, for the types of the physical components (`NODE-01`, `NODE-02`).
 - [ ] `ComponentExchangeMapper` creates an interface or a binding, so its target type is now `Usage` (`CE-08`).

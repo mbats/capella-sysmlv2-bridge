@@ -4,6 +4,11 @@ occurrence def 'MappingTest-05-Component' {
 	}
 	private import Arcadia::*;
 	private import ModelingMetadata::*;
+	private import ScalarValues::*;
+	private import ISQ::*;
+	private import SI::*;
+	private import MeasurementReferences::*;
+	private import Quantities::*;
 	private import KerML::Core::FeatureDirectionKind;
 	package <OA> 'Operational Analysis' {
 		metadata ArcadiaPackage {

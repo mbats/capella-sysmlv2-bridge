@@ -19,6 +19,7 @@ import java.util.List;
 
 import org.eclipse.capella.sysmlv2.bridge.application.transformation.ModelTransformationUtils;
 import org.eclipse.capella.sysmlv2.bridge.mappings.Rule;
+import org.eclipse.syson.sysml.NamespaceImport;
 import org.eclipse.syson.sysml.OccurrenceDefinition;
 import org.junit.jupiter.api.Test;
 import org.polarsys.capella.core.data.la.LaFactory;
@@ -42,6 +43,17 @@ class ModelRuleTest {
     @Rule("MIG-3")
     void theModelHasTheRequestedShortName() {
         assertEquals("MP", transform("MP").getDeclaredShortName());
+    }
+
+    @Test
+    @Rule("MIG-28")
+    void theModelImportsTheStandardLibraries() {
+        var imports = transform(null).getOwnedRelationship().stream()
+                .filter(NamespaceImport.class::isInstance)
+                .map(relationship -> ((NamespaceImport) relationship).getImportedNamespace().getDeclaredName())
+                .toList();
+
+        assertEquals(List.of("Arcadia", "ModelingMetadata", "ScalarValues", "ISQ", "SI", "MeasurementReferences", "Quantities"), imports);
     }
 
     private static OccurrenceDefinition transform(String shortName) {

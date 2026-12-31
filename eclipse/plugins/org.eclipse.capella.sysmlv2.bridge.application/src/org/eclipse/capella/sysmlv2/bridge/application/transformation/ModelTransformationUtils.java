@@ -14,17 +14,21 @@ package org.eclipse.capella.sysmlv2.bridge.application.transformation;
 
 import static org.obeonetwork.capella.sysmlv2.cli.ExitCodes.ARCADIA_LIBRARY_LOADING_FAILURE;
 
+import java.util.List;
 import java.util.logging.Logger;
 
 import org.eclipse.capella.sysmlv2.bridge.application.CapellaForSysonResourceSet;
 import org.eclipse.capella.sysmlv2.bridge.application.EquinoxTransformationService.ModelTransformation;
 import org.eclipse.capella.sysmlv2.bridge.mappings.CapellaMapperCatalog;
+import org.eclipse.capella.sysmlv2.bridge.mappings.NotTranslated;
 import org.eclipse.emf.ecore.EObject;
 import org.obeonetwork.capella.sysmlv2.cli.TransformationCommandException;
 import org.obeonetwork.capella.sysmlv2.transformer.TransformationEngine;
 import org.obeonetwork.capella.sysmlv2.transformer.diagnostic.DiagnosticSeverity;
+import org.obeonetwork.capella.sysmlv2.transformer.diagnostic.DiagnosticsCollector;
 import org.obeonetwork.capella.sysmlv2.transformer.mapping.MapperRegistry;
 import org.obeonetwork.capella.sysmlv2.transformer.transformation.EObjectUtils;
+import org.obeonetwork.capella.sysmlv2.transformer.transformation.TransformationResult;
 
 public final class ModelTransformationUtils {
 
@@ -72,7 +76,7 @@ public final class ModelTransformationUtils {
         LOGGER.info("Done !");
         var mappers = CapellaMapperCatalog.createMappers();
         var engine = new TransformationEngine(new MapperRegistry(mappers), targetModel.getResourceSet(), keepNames);
-        var result = engine.transform(root, targetModel.getDefaultStructure());
+        var result = reportNotTranslated(sources, engine.transform(root, targetModel.getDefaultStructure()));
         result.diagnostics().stream()
                 .filter(diagnostic -> diagnostic.severity() == DiagnosticSeverity.WARNING)
                 .forEach(diagnostic -> LOGGER.warning(diagnostic.formattedMessage()));
@@ -80,6 +84,14 @@ public final class ModelTransformationUtils {
                 .filter(diagnostic -> diagnostic.severity() == DiagnosticSeverity.ERROR)
                 .forEach(diagnostic -> LOGGER.severe(diagnostic.formattedMessage()));
         return new ModelTransformation(modelName, sources, targetModel, mappers, result);
+    }
+
+    private static TransformationResult reportNotTranslated(List<EObject> sources, TransformationResult result) {
+        var diagnostics = new DiagnosticsCollector();
+        result.diagnostics().forEach(diagnostics::add);
+        NotTranslated.report(sources, diagnostics);
+        return new TransformationResult(result.root(), diagnostics.collect(), result.traceability(), result.generatedElementCount(),
+                result.generatedElementCountExcludingDefaultStructure());
     }
 
     private static CapellaForSysonResourceSet loadCapellaForSysonResourceSet(String modelName, String shortName) {
