@@ -14,7 +14,82 @@ To find everything about a rule, search for its number in the repository.
 
 A rule comes from the *mapping* of the Arcadia SysML v2 library (`COMP-02`, `NODE-01`...) or from the link:migration-rules.md[migration rules] (`MIG-4`...).
 
-Small Capella models with an expected SysML v2 output, then real models such as the IFE, complete the unit tests. The product already runs on every small model, but only components have unit tests and are compared for now.
+Small Capella models with an expected SysML v2 output, then real models such as the IFE, complete the unit tests.
+
+*Components are the reference example.* All their rules are in the table and tested, and their generated models are compared with the expected ones. The other concepts must reach the same level, see <<expected>>. For now, the product runs on their cases, but the result is not compared.
+
+[#expected]
+== What Is Expected for Each Concept
+
+A concept, such as functions or component exchanges, is done when:
+
+. every rule of its section in the mapping, and every migration rule that applies to it, has a line in link:rules.md[the table of rules];
+. no line is `todo`: the rule is `covered`, it is `export`, or it is a `gap` with the reason in its line;
+. its cases of the corpus have a file in `known-deviations`, where each line has its rule;
+. its elements of the IFE are all migrated, or reported in `transformation-instance-report.md`;
+. every choice that the rules do not settle is in link:to-validate.md[the list of choices to validate].
+
+For components, this gives:
+
+[cols="2,3"]
+|===
+|Rules
+|`COMP-01` to `COMP-10`, `NODE-01` to `NODE-03`, `PKG-05`... in link:rules.md[the table of rules]
+
+|Implementation
+|`EntityMapper`, `SystemComponentMapper`, `LogicalComponentMapper` and `PhysicalComponentMapper`, with the code they share in `FeatureMappingCatalog` and `MapperUtils`
+
+|Unit tests
+|`ComponentRuleTest`
+
+|Comparison with the expected models
+|`05-component` and `05-component-canonical` in `known-deviations`: only `STRUCT-13` is left
+
+|Real models
+|The IFE and the coffee machine: no deviation
+|===
+
+== One Rule From Start to End
+
+This is how `NODE-02` was implemented: a physical component of nature Behavior is a `BehaviorComponent`. Follow the same steps for any rule, with one commit for each rule or small group of rules.
+
+. *Read the rule* in the mapping of the library. Look at the expected model of the case too:
++
+----
+part 'Mouse Firmware' : BehaviorComponent
+----
+. *Write the test* in `ComponentRuleTest`. As the bridge wrote `Component`, the assertion was in a `KnownGap`, and the rule was a `gap` in the table:
++
+[source,java]
+----
+@Test
+@Rule({ "COMP-04", "NODE-02" })
+void behaviorsAreBehaviorComponents() {
+    KnownGap.of("NODE-02", () -> assertEquals("Arcadia::BehaviorComponent", type(part(BEHAVIOR))));
+}
+----
+. *List the differences* of the case in `known-deviations`, each with its rule:
++
+----
+NODE-02 missing component Physical Architecture / Structure / Physical System / Mouse Firmware : BehaviorComponent
+NODE-02 unexpected component Physical Architecture / Structure / Physical System / Mouse Firmware : Component
+----
+. *Change the mapper*, here `PhysicalComponentMapper`, with the services of Capella for SysON, and give the number of the rule:
++
+[source,java]
+----
+@Rule({ "COMP-04", "NODE-01", "NODE-02", "MIG-7" })
+private static void mapNature(PhysicalComponent source, TransformationContext context) {
+----
+. *Remove the gap*: the test now fails and asks to remove `KnownGap`, and the corpus test fails until the lines of `known-deviations` are removed.
+. *Update the table*: the rule becomes `covered`, with the link to the mapper. `RuleRegistryIT` checks it.
+. *Read the generated report* of the case and of the IFE: a loss must be reported, with a message that a modeler understands.
+
+When something blocks:
+
+* the rule does not say what to do: choose, then add the choice to link:to-validate.md[the list of choices to validate];
+* the problem comes from SysON: create an issue there, and give its number in the line of the rule, as for `STRUCT-13`;
+* the problem comes from Capella for SysON or from the bridge: fix it there.
 
 == Overview
 
@@ -73,7 +148,7 @@ The mapper gives the rules it implements with `@Rule`, on the method or the cons
 [source,java]
 ----
 @Rule("COMP-08")
-public static void addFunctionAllocation(Component source, Usage target, Traceability traceability) {
+public static void addFunctionAllocation(Component source, Usage target, TransformationContext context) {
 ----
 
 The test uses the same annotation:
@@ -92,9 +167,9 @@ When the bridge does not follow the rule yet, `KnownGap` wraps the expected beha
 [source,java]
 ----
 @Test
-@Rule("NODE-02")
-void behaviorsAreBehaviorComponents() {
-    KnownGap.of("NODE-02", () -> assertEquals("Arcadia::BehaviorComponent", type(part(BEHAVIOR))));
+@Rule("STRUCT-13")
+void rootComponentsRealizeThePreviousPerspective() {
+    KnownGap.of("STRUCT-13", () -> assertEquals(1, realized(part(LOGICAL_SYSTEM)).size()));
 }
 ----
 
@@ -150,13 +225,6 @@ This check does not cover performed functions, realizations or packages.
 
 == Common Tasks
 
-=== Implement a Rule
-
-. Write the test in `ComponentRuleTest`, with `@Rule`, if there is none yet.
-. Change the mapper, and add `@Rule` to the method that implements the rule.
-. If the rule was a `gap`, remove `KnownGap` from its test and the matching lines from `known-deviations`.
-. Update the line of the rule in `doc/rules.md`: status `covered`, and links to the implementation and to the test. `RuleRegistryIT` gives the expected links if they are wrong.
-
 === Add a Rule Without Implementing It
 
 Add its line to `doc/rules.md` with the status `todo`. To describe the expected behavior already, write its test with `KnownGap` and use the status `gap`.
@@ -179,7 +247,13 @@ IMPORTANT: Review the expected model first. A wrong expected model makes the bri
 
 === Cover Another Concept
 
-For functions, for example, add their mapping rules to `doc/rules.md`, a `FunctionRuleTest`, and the facts to compare in `CorpusIT`. The cases of the corpus are already there.
+The cases of the corpus are already there. For functions, for example:
+
+. Add the rules of the section to `doc/rules.md`, first as `todo`: `FUNC-01` to `FUNC-05`, then `FPORT-01` to `FPORT-04`.
+. Add the functions to the facts compared by `CorpusIT`, as `ComponentFacts` does for components.
+. Add an empty file `known-deviations/08-function-canonical.txt`, run the test, and give a rule to each line of `deviations.txt`. This is the list of what is left to do.
+. Take the rules one by one, as in <<_one_rule_from_start_to_end>>, in `FunctionRuleTest`.
+. Do the same with `08-function`, which has the invalid Capella models.
 
 === Update the Specification
 
@@ -194,14 +268,14 @@ The tests are part of the standard build:
 mvn -Pcapella-product-7.1.0 clean verify
 ----
 
-To run only the rule tests and the registry test:
+To run only the rule tests and the registry test, which takes about 5 minutes:
 
 [source,bash]
 ----
 mvn -Pcapella-product-7.1.0 \
   -pl integration-tests,eclipse/target-platform-7.1.0,eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.mappings,eclipse/plugins/org.eclipse.capella.sysmlv2.bridge.application,eclipse/tests/org.eclipse.capella.sysmlv2.bridge.mappings.tests \
   -am -DfailIfNoTests=false \
-  -Dtest=ComponentRuleTest -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dtest='*RuleTest' -Dsurefire.failIfNoSpecifiedTests=false \
   -Dit.test=RuleRegistryIT -Dfailsafe.failIfNoSpecifiedTests=false \
   verify
 ----
