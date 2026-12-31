@@ -39,3 +39,9 @@ The rules do not say what to do in these cases, or the bridge does something dif
   - reversed exchanges are migrated: one test of `ComponentExchangeMapperTest` (`MIG-102`);
   - the realizations of ports, which the bridge used to write, are now only reported: `RealizationCoverageTest` (`MIG-54`).
 - [ ] The functions of the test models now have a name, because a function without name is reported (`MIG-8`): `CapellaTestFixtures`, `CapabilityMapperTest`, `ComponentPortMapperTest`, `MapperUtilsTest`, `OperationalActivityMapperTest`, `ProgressStatusMappingTest` and `TransformationInstanceAnalyzerTest`. The assertions are the same.
+
+## With the owners of the real models
+
+A model is only added to the tests when its license is clear.
+
+- [ ] Level Crossing Traffic Control, published on the Capella website: the model says "Copyright (c) THALES 2017", without license. Can it be published here under EPL-2.0?

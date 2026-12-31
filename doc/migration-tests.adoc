@@ -41,6 +41,10 @@ Small Capella models with an expected SysML v2 output, then real models such as 
 |`StandaloneProductIT`
 |Is every component of a real model migrated?
 |The In-Flight Entertainment System (IFE)
+
+|`ReferenceModelIT`
+|Is every component of the other real models migrated?
+|The models of `integration-tests/src/test/resources/models`
 |===
 
 A passing build does not mean that every rule is followed. It means that each difference is either absent or known, and listed with its rule.
@@ -140,7 +144,7 @@ When a change is expected, review the difference, then replace the file with `ec
 
 == Real Models
 
-A real model has no expected file. `ReferenceModelComponents` compares the generated model with the Capella source file, using the Capella identifiers kept in `aliasIds`. Each Capella component must give exactly one component, with the same name, parent component and flags. Differences of type are counted by rule in `known-deviations/ife.txt`.
+A real model has no expected file. `ReferenceModelComponents` compares the generated model with the Capella source file, using the Capella identifiers kept in `aliasIds`. Each Capella component must give exactly one component, with the same name, parent component and flags. Differences of type are counted by rule in `known-deviations/<model>.txt`.
 
 This check does not cover performed functions, realizations or packages.
 
@@ -167,9 +171,10 @@ IMPORTANT: Review the expected model first. A wrong expected model makes the bri
 
 === Add a Real Model
 
-. Check that the model can be published in this repository.
-. Add it to `integration-tests/src/test/resources/models`, and run the product on it as `StandaloneProductIT` does for the IFE.
-. Check its components with `ReferenceModelComponents`, and list the known differences in `known-deviations/<model>.txt`.
+. Check that the license of the model allows its publication in this repository.
+. Migrate it to the version of Capella that the bridge uses.
+. Add it as `models/<model>/input/<model>.zip`, with its license, and complete `models/README.md`. `ReferenceModelIT` transforms it.
+. List the known differences in `known-deviations/<model>.txt`. The file is needed even when there is none.
 . When the model shows a problem that no small case covers, add the variant to `ComponentRuleTest` or to a case.
 
 === Cover Another Concept

@@ -1,0 +1,1 @@
+# Known differences between the components of the coffee machine and the ones generated: <rule> <difference>: <occurrences>
